@@ -1,0 +1,34 @@
+"""待办清单。"""
+
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, PkMixin, TimestampMixin, UserMixin, utcnow
+
+
+class TodoPriority(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class Todo(Base, PkMixin, TimestampMixin, UserMixin):
+    __tablename__ = "todos"
+
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    priority: Mapped[str] = mapped_column(
+        Enum(TodoPriority, values_callable=lambda e: [i.value for i in e]),
+        default=TodoPriority.MEDIUM,
+    )
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)  # pending / done
+    due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    # 来源：manual 手动 / parse 视频解析 / review 复习联动（阶段四）
+    source: Mapped[str] = mapped_column(String(20), default="manual")
+    source_ref: Mapped[str] = mapped_column(String(100), default="")
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (Index("ix_todos_status_due", "status", "due_at"),)

@@ -1,0 +1,102 @@
+# 极客矩阵 · 个人知识工作台
+
+个人专属工作台：**待办清单 + 知识库 + 日程管理 + 视频知识解析**，统一插件化架构支撑后续扩展。
+
+「一键导入 → AI 提炼 → 知识沉淀 → 待办/日程联动」的完整闭环，本地优先、数据自主可控。
+
+## 技术栈
+
+| 层 | 选型 |
+|---|---|
+| 后端 | FastAPI + SQLAlchemy 2.0 (async) + Pydantic v2 + Alembic |
+| 异步任务 | 自建轻量 DB 任务队列（jobs 表 + 独立 worker 进程，断点续传） |
+| 数据库 | SQLite（WAL，FTS5 + jieba 中文全文检索）→ 后期可迁移 PostgreSQL |
+| 大模型 | 本地 Qwen（Ollama OpenAI 兼容接口，可换 vLLM / LM Studio / 云端 API） |
+| 语音转写 | faster-whisper（模型尺寸可配） |
+| 前端 | Vite + React + TypeScript + Ant Design 5 + TanStack Query |
+| LLM 插件 | 知识点提取插件（Pydantic 结构化输出 + 长视频分段合并） |
+
+## 目录结构
+
+```text
+geek-matrix/
+├── backend/
+│   ├── app/
+│   │   ├── core/        # 配置 / 数据库 / 日志 / 媒体工具
+│   │   ├── models/      # SQLAlchemy 模型
+│   │   ├── schemas/     # Pydantic 校验
+│   │   ├── api/         # 路由（todos / events / notes / parse / settings / dashboard）
+│   │   ├── services/    # 笔记服务（FTS 索引）/ 解析任务服务
+│   │   ├── plugins/     # 插件框架（基类 / 注册中心）+ 内容源 + AI 插件
+│   │   └── worker/      # DB 任务队列 worker + 解析 pipeline
+│   ├── alembic/         # 数据库迁移
+│   └── tests/           # pytest
+├── frontend/
+│   └── src/
+│       ├── api/         # 请求客户端 + 类型
+│       ├── pages/       # 工作台 / 视频解析 / 知识库 / 待办 / 日程 / 设置
+│       └── components/
+└── docs/                # 方案文档
+```
+
+## 环境要求
+
+- Python 3.11+
+- Node 20+
+- FFmpeg（视频音频提取依赖；安装后加入 PATH，或在 `backend/.env` 设置 `FFMPEG_PATH`）
+- Ollama（或其他 OpenAI 兼容模型服务），已拉取模型如 `qwen2.5:7b-instruct`
+
+## 快速启动
+
+### 1. 后端
+
+```bash
+cd backend
+python -m venv .venv
+.venv/Scripts/pip install -e ".[dev]"      # Windows
+# Linux/macOS: pip install -e ".[dev]"
+
+cp .env.example .env                       # 按需修改（模型地址/whisper 尺寸等）
+.venv/Scripts/python -m alembic upgrade head
+
+# 启动 API（终端 1）
+.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
+# 启动解析 worker（终端 2）
+.venv/Scripts/python -m app.worker.main
+```
+
+### 2. 前端
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173（/api 已代理到 8000）
+```
+
+### 3. 使用
+
+1. 打开工作台 → 「视频解析」→ 拖拽/选择本地视频或音频文件上传
+2. worker 自动执行：音频提取 → 语音转写 → AI 知识点提炼 → 生成 Markdown 笔记草稿
+3. 在任务详情中编辑确认笔记入库；行动点一键转待办或创建日程
+4. 「知识库」中全文检索（中文分词），「设置」中热更新模型与插件配置
+
+## 测试
+
+```bash
+cd backend
+.venv/Scripts/python -m pytest tests/ -q
+```
+
+测试覆盖：待办/日程/笔记 CRUD、中文全文检索、行动点联动、任务队列重试与恢复、
+pipeline 单元测试（长视频分段、LLM 输出校验、Markdown 模板，LLM/ASR 均为 mock）。
+
+## 路线图
+
+- **阶段二**：抖音导入插件（yt-dlp）、OCR + 多模态融合、时间戳跳转回看、导入去重
+- **阶段三**：插件管理后台、B站/网页剪藏/RSS 内容源、音频/PDF 直接导入、Obsidian 导出
+- **阶段四**：向量语义检索、跨笔记 RAG 问答、艾宾浩斯复习联动（1/2/4/7/15 天）、闪卡、思维导图、朗读、翻译
+- **阶段五**：多用户认证、浏览器扩展、小红书/播客/公众号、WebDAV 同步、知识图谱、日历同步、PostgreSQL/MinIO
+
+## 合规说明
+
+所有解析内容仅限个人学习使用，禁止二次分发与商用传播；视频下载严格限制频率，禁止批量爬取，尊重原作者知识产权。

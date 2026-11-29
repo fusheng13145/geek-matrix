@@ -1,0 +1,130 @@
+/** 后端 API 类型定义（与 backend/app/schemas 对应） */
+
+export interface Todo {
+  id: string;
+  title: string;
+  description: string;
+  priority: string; // low / medium / high
+  status: string; // pending / done
+  due_at: string | null;
+  source: string;
+  source_ref: string;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Event {
+  id: string;
+  title: string;
+  description: string;
+  start_at: string;
+  end_at: string | null;
+  all_day: boolean;
+  source: string;
+  source_ref: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NoteSummary {
+  id: string;
+  title: string;
+  status: string;
+  source_type: string;
+  source_url: string;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KnowledgePoint {
+  id: string;
+  title: string;
+  content: string;
+  level: number;
+  start_time: number | null;
+  end_time: number | null;
+  sort_order: number;
+}
+
+export interface NoteDetail extends NoteSummary {
+  content: string;
+  author: string;
+  duration_sec: number;
+  knowledge_points: KnowledgePoint[];
+}
+
+export interface SearchHit {
+  note: NoteSummary;
+  snippet: string;
+}
+
+export interface ParseJob {
+  id: string;
+  source_type: string;
+  source_url: string;
+  title: string;
+  status: string;
+  error_msg: string;
+  result_note_id: string | null;
+  finished_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActionItem {
+  index: number;
+  text: string;
+  suggested: string;
+  converted_todo_id: string | null;
+  converted_event_id: string | null;
+}
+
+export interface KPNode {
+  title: string;
+  content?: string;
+  start?: number | null;
+  end?: number | null;
+  children?: KPNode[];
+}
+
+export interface ParseJobDetail extends ParseJob {
+  duration_sec: number;
+  full_text: string;
+  summary: string;
+  knowledge_points: KPNode[];
+  concepts: { term: string; definition?: string }[];
+  highlights: { text: string; start?: number | null }[];
+  actions: ActionItem[];
+  tags: string[];
+  note_id: string | null;
+  note_status: string | null;
+  file_available: boolean;
+}
+
+export interface PluginConfig {
+  plugin_id: string;
+  name: string;
+  plugin_type: string;
+  enabled: boolean;
+  config: Record<string, unknown>;
+}
+
+export interface SystemStatus {
+  ffmpeg_available: boolean;
+  whisper_model_size: string;
+  llm_model: string;
+  llm_base_url: string;
+  llm_connected: boolean;
+  storage_dir: string;
+}
+
+export interface DashboardData {
+  date: string;
+  todos_today: Todo[];
+  events_today: Event[];
+  recent_notes: NoteSummary[];
+  recent_jobs: ParseJob[];
+  note_count: number;
+}
