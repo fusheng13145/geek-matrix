@@ -16,7 +16,7 @@ router = APIRouter(prefix="/stats", tags=["stats"])
 
 
 @router.get("/weekly")
-async def weekly_stats(db: SessionDep, ctx: UserDep, days: int = Query(default=7, ge=1, le=90)):
+async def weekly_stats(db: SessionDep, ctx: UserDep, days: int = Query(default=7, ge=1, le=366)):
     """按天聚合最近 N 天：新建笔记 / 完成待办 / 解析任务数 + 汇总。"""
     today = utcnow().date()
     start = today - timedelta(days=days - 1)

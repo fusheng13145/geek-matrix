@@ -17,6 +17,12 @@ data/
 # Node / 前端
 node_modules/
 frontend/dist/
+backend/frontend_dist/
+
+# 桌面版打包产物
+backend/dist/
+backend/build/
+backend/desktop-smoke-result.txt
 
 # IDE / 系统
 .idea/

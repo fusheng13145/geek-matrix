@@ -1,6 +1,8 @@
 """极客矩阵后端主服务（FastAPI）。启动前需完成 alembic upgrade head。"""
 
 import logging
+import sys
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -30,7 +32,11 @@ async def lifespan(_: FastAPI):
     async with engine.begin() as conn:
         ready = await conn.run_sync(_has_tables)
     if not ready:
-        raise RuntimeError("数据库尚未初始化，请先运行：alembic upgrade head（在 backend 目录）")
+        # 自动初始化（桌面版首启 / 未跑迁移的新环境），与 Alembic 兼容
+        from app.core.dbinit import init_database_sync
+
+        await conn.run_sync(init_database_sync)
+        logger.info("检测到空数据库，已自动完成建表与默认配置初始化")
 
     async with session_scope() as session:
         await registry.load(session)
@@ -41,6 +47,20 @@ async def lifespan(_: FastAPI):
         logger.warning("未检测到 FFmpeg，视频解析将无法运行；请安装或设置 FFMPEG_PATH")
 
     logger.info("极客矩阵后端启动完成：http://%s:%d", settings.host, settings.port)
+
+    # 桌面版冒烟验证：服务就绪即写结果并整体退出
+    import os as _os
+
+    if _os.getenv("GM_SMOKE") == "1":
+        import threading as _threading
+
+        from app.core.config import FROZEN, BASE_DIR
+
+        out = (Path(sys.executable).resolve().parent if FROZEN else BASE_DIR) / "desktop-smoke-result.txt"
+        out.write_text(f"DESKTOP_SMOKE_OK port={settings.port}", encoding="utf-8")
+        logger.info("冒烟验证结果已写入：%s", out)
+        _threading.Timer(0.5, lambda: _os._exit(0)).start()
+
     yield
     await engine.dispose()
 
@@ -56,6 +76,13 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+
+# 前端构建产物存在时由后端直接托管（桌面版/单端口部署；API 路由优先匹配）
+_frontend_dir = get_settings().resolved_frontend_dist
+if _frontend_dir.exists():
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory=str(_frontend_dir), html=True), name="frontend")
 
 
 @app.get("/api/health")

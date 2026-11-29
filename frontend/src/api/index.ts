@@ -137,6 +137,13 @@ export const exportAllNotesUrl = () => `${BASE}/notes/export/all`;
 // ---------- 智能检索 / RAG / 复习 / 闪卡 / 导图 / 翻译 ----------
 export const semanticSearch = (q: string, k = 8) =>
   request<import("./types").SemanticHit[]>(`/search/semantic?q=${encodeURIComponent(q)}&k=${k}`);
+export interface GlobalSearchResult {
+  notes: { id: string; title: string; status: string; tags: string[] }[];
+  todos: { id: string; title: string; status: string; priority: string }[];
+  events: { id: string; title: string; start_at: string; all_day: boolean }[];
+}
+export const globalSearch = (q: string) =>
+  request<GlobalSearchResult>(`/search/global?q=${encodeURIComponent(q)}`);
 export const askKnowledgeBase = (question: string) =>
   request<import("./types").AskResult>("/search/ask", json({ question }));
 export const reindexVectors = () => request<{ indexed: number; failed: number; total: number }>("/search/reindex", { method: "POST" });
@@ -163,6 +170,10 @@ export const listFlashcards = (noteId: string) =>
   request<import("./types").FlashcardItem[]>(`/notes/${noteId}/flashcards`);
 export const getMindmap = (noteId: string) =>
   request<import("./types").MindmapData>(`/notes/${noteId}/mindmap`);
+export const getBacklinks = (noteId: string) =>
+  request<{ id: string; title: string; excerpt: string }[]>(`/notes/${noteId}/backlinks`);
+export const getRelated = (noteId: string, k = 3) =>
+  request<{ id: string; title: string; score: number }[]>(`/notes/${noteId}/related?k=${k}`);
 export const translateNote = (noteId: string, targetLang: string) =>
   request<{ translation: string; target_lang: string }>(`/notes/${noteId}/translate`, json({ target_lang: targetLang }));
 

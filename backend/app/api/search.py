@@ -1,9 +1,13 @@
-"""智能检索 API：向量语义检索、RAG 知识问答、全库重索引。"""
+"""智能检索 API：向量语义检索、RAG 知识问答、全库重索引、全局搜索（命令面板）。"""
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
-from app.api.deps import SessionDep
+from app.api.deps import SessionDep, UserDep
+from app.models.event import Event
+from app.models.note import Note
+from app.models.todo import Todo
 from app.plugins.ai.llm import LLMClient
 from app.services import embedding as embedding_service
 from app.services import note_service
@@ -32,6 +36,58 @@ async def semantic_search(db: SessionDep, q: str, k: int = Query(default=8, ge=1
     return await embedding_service.semantic_search(db, q, k=k)
 
 
+@router.get("/global")
+async def global_search(db: SessionDep, ctx: UserDep, q: str = Query(min_length=1, max_length=100)):
+    """全局搜索（Ctrl+K 命令面板）：一次请求聚合 笔记/待办/日程 命中。"""
+    like = f"%{q}%"
+
+    notes = list(
+        (
+            await db.execute(
+                select(Note)
+                .where(
+                    Note.user_id == ctx.user_id,
+                    Note.deleted_at.is_(None),
+                    (Note.title.ilike(like)) | (Note.content.ilike(like)),
+                )
+                .order_by(Note.updated_at.desc())
+                .limit(5)
+            )
+        ).scalars()
+    )
+    todos = list(
+        (
+            await db.execute(
+                select(Todo)
+                .where(Todo.user_id == ctx.user_id, Todo.deleted_at.is_(None), Todo.title.ilike(like))
+                .order_by(Todo.created_at.desc())
+                .limit(5)
+            )
+        ).scalars()
+    )
+    events = list(
+        (
+            await db.execute(
+                select(Event)
+                .where(Event.user_id == ctx.user_id, Event.deleted_at.is_(None), Event.title.ilike(like))
+                .order_by(Event.start_at.desc())
+                .limit(5)
+            )
+        ).scalars()
+    )
+    return {
+        "notes": [
+            {"id": n.id, "title": n.title, "status": n.status, "tags": [t.name for t in n.tags]}
+            for n in notes
+        ],
+        "todos": [{"id": t.id, "title": t.title, "status": t.status, "priority": t.priority} for t in todos],
+        "events": [
+            {"id": e.id, "title": e.title, "start_at": e.start_at.isoformat(), "all_day": e.all_day}
+            for e in events
+        ],
+    }
+
+
 @router.post("/ask", response_model=AskResp)
 async def ask_knowledge_base(db: SessionDep, data: AskReq):
     """跨笔记 RAG 问答：检索相关片段 → 本地大模型组织答案（附来源）。"""
@@ -55,9 +111,9 @@ async def ask_knowledge_base(db: SessionDep, data: AskReq):
 
 
 @router.post("/reindex")
-async def reindex_all(db: SessionDep):
+async def reindex_all(db: SessionDep, ctx: UserDep):
     """为全库笔记重建向量索引（首次启用或切换嵌入模型后使用）。"""
-    notes = (await note_service.list_notes(db, limit=500)) or []
+    notes = (await note_service.list_notes(db, limit=500, user_id=ctx.user_id)) or []
     ok, fail = 0, 0
     for note in notes:
         result = await embedding_service.index_note(db, note.id, note.title, note.content)

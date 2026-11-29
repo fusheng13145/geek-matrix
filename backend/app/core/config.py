@@ -1,12 +1,22 @@
-"""全局配置：.env 环境变量 + 默认值，相对路径一律锚定到 backend 目录。"""
+"""全局配置：.env 环境变量 + 默认值，相对路径一律锚定到 backend 目录。
 
+PyInstaller 桌面版：可写数据（数据库/存储/日志/.env）锚定到 exe 所在目录，
+打包内置资源（前端 dist 等）锚定到解包目录 _MEIPASS。
+"""
+
+import sys
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# backend/ 目录（app/core/config.py -> app/core -> app -> backend）
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+FROZEN = getattr(sys, "frozen", False)
+# exe / 仓库 backend 目录（可写数据根）
+BASE_DIR = (
+    Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent.parent.parent
+)
+# 打包资源根（只读内置资源）
+BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))
 
 
 def _resolve(value: str | Path) -> Path:
@@ -46,6 +56,8 @@ class Settings(BaseSettings):
     max_upload_mb: int = 500
     # FFmpeg 可执行文件路径；留空自动探测 PATH 与常见安装位置
     ffmpeg_path: str = ""
+    # 前端构建产物目录（桌面版由打包资源提供；留空自动探测）
+    frontend_dist: str = ""
     host: str = "127.0.0.1"
     port: int = 8000
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
@@ -57,6 +69,16 @@ class Settings(BaseSettings):
     # ---- 多用户与认证（默认关闭：本机单用户免登录） ----
     auth_enabled: bool = False
     jwt_secret: str = "geek-matrix-local-secret-change-me-in-multiuser"
+
+    @property
+    def resolved_frontend_dist(self) -> Path:
+        if self.frontend_dist:
+            return _resolve(self.frontend_dist)
+        bundled = BUNDLE_DIR / "frontend_dist"
+        if bundled.exists():
+            return bundled
+        repo_dist = BASE_DIR.parent / "frontend" / "dist"
+        return repo_dist if repo_dist.exists() else bundled
 
     @property
     def database_path(self) -> Path:

@@ -8,6 +8,8 @@ import {
   SettingOutlined,
 } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { CommandPalette } from "./CommandPalette";
 
 const ITEMS = [
   { key: "/", icon: <HomeOutlined />, label: "工作台" },
@@ -21,6 +23,19 @@ const ITEMS = [
 export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Ctrl+K 全局命令面板
+  useState(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  });
 
   return (
     <Layout style={{ minHeight: "100%" }}>
@@ -47,6 +62,7 @@ export function AppLayout() {
           <Outlet />
         </div>
       </Layout.Content>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onNavigate={navigate} />
     </Layout>
   );
 }

@@ -102,6 +102,40 @@ pipeline 单元测试（长视频分段、LLM 输出校验、Markdown 模板，L
 - **阶段三（已完成）**：插件调用统计、B站/网页剪藏/RSS 内容源、PDF/纯文本导入、Obsidian 导出、标签自动对齐
 - **阶段四（已完成）**：向量语义检索、跨笔记 RAG 问答、艾宾浩斯复习联动（1/2/4/7/15 天）、闪卡生成、思维导图、翻译、朗读
 - **阶段五（已完成）**：多用户认证（可选开关）、知识图谱、日历 .ics 导出/订阅、WebDAV 备份、Bark 推送、浏览器扩展、播客 RSS 音频
+- **借鉴集成（已完成）**：Ctrl+K 全局命令面板（Notion/Logseq 式）、记录热力图（Memos 式）、双向链接（Obsidian/Logseq 式 `[[]]`+反链面板）、相关笔记推荐（Reor 式语义关联）、桌面版打包
+- **待办**：邮件聚合（IMAP）、看板视图（需引入拖拽依赖，暂缓）、PostgreSQL/MinIO 实际切换
+
+## 桌面版（双击运行）
+
+技术方案：**pywebview 原生窗口 + PyInstaller 打包**（纯 Python 栈，单进程内嵌 API 服务与解析 worker，前端由后端静态托管，无需 Node 运行时与浏览器）。
+
+### 构建（开发者）
+
+```bash
+# 0) 前置：backend/.venv 已装依赖，Node 可用
+cd backend
+python build_desktop.py            # 前端构建 → 复制产物 → PyInstaller 打包（一次完成）
+python build_desktop.py --skip-frontend   # 复用已有前端产物增量打包
+```
+
+产物：`backend/dist/极客矩阵/`（onedir 目录，含 `极客矩阵.exe` 与运行时）。
+
+### 安装与运行（使用者）
+
+1. 把整个 `dist/极客矩阵/` 目录拷贝到任意位置（如 `D:\极客矩阵\`）
+2. 双击 `极客矩阵.exe` —— 自动打开原生窗口，数据保存在同目录 `data/` 下（数据库/存储/日志），随目录拷贝即迁移
+3. 可选：右键发送到桌面快捷方式；`Ctrl+K` 打开全局搜索面板
+
+### 构建验证（自动化冒烟）
+
+```bash
+.\dist\极客矩阵\极客矩阵.exe --smoke-test
+type dist\极客矩阵\desktop-smoke-result.txt   # 期望输出：DESKTOP_SMOKE_OK port=xxxx
+```
+
+说明：
+- 语音转写模型（whisper）首次解析时联网下载；桌面版同样支持 `AUTH_ENABLED` 等环境变量（在 exe 同目录放 `.env`）
+- 打包体积约 1.5-2 GB（内含 whisper/onnxruntime/ffmpeg 运行时）；如需瘦身体积，可在 spec 中排除不需要的组件
 
 ## 升级与扩展说明
 

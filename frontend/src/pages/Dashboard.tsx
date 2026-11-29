@@ -13,6 +13,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { answerReview, createNote, createTodo, getDashboard, weeklyStats } from "../api";
 import { PomodoroCard } from "../components/PomodoroCard";
+import { HeatmapGrid } from "../components/HeatmapGrid";
 import { parseStatusLabel } from "../utils/labels";
 import type { DashboardData } from "../api/types";
 import type { ParseJob, Todo } from "../api/types";
@@ -80,6 +81,7 @@ export default function Dashboard() {
     queryFn: getDashboard,
     refetchInterval: 15000,
   });
+  const { data: heatmap } = useQuery({ queryKey: ["heatmap"], queryFn: () => weeklyStats(182) });
 
   const d: DashboardData | undefined = data;
   const pendingToday = d?.todos_today.filter((t) => t.status === "pending") ?? [];
@@ -381,6 +383,10 @@ export default function Dashboard() {
           <div style={{ marginTop: 14 }}>
             <PomodoroCard />
           </div>
+
+          <Card title="记录热力图" size="small" className="gm-card" style={{ marginTop: 14 }}>
+            <HeatmapGrid days={(heatmap?.days ?? []).map((d) => ({ date: d.date, notes: d.notes }))} />
+          </Card>
 
           <Card
             title={

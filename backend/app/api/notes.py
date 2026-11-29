@@ -17,6 +17,7 @@ from app.plugins.ai.translate import TranslatePlugin
 from app.plugins.framework.tracking import track_plugin_call
 from app.schemas.common import OkResp
 from app.schemas.note import NoteCreate, NoteDetailOut, NoteSummary, NoteUpdate, SearchHit
+from app.services import embedding as embedding_service
 from app.services import note_service
 
 router = APIRouter(prefix="/notes", tags=["notes"])
@@ -263,3 +264,89 @@ async def translate_note(db: SessionDep, note_id: str, data: TranslateReq):
         lambda: TranslatePlugin().invoke({"text": note.content, "target_lang": data.target_lang}),
     )
     return {"translation": result["translation"], "target_lang": data.target_lang}
+
+@router.get("/{note_id}/backlinks")
+async def note_backlinks(db: SessionDep, ctx: UserDep, note_id: str):
+    """反向链接：其他笔记中以 [[标题]] 形式引用本笔记的列表（Logseq/Obsidian 式）。"""
+    note = await note_service.get_note(db, note_id)
+    if note is None:
+        raise HTTPException(404, "笔记不存在")
+    if not note.title:
+        return []
+    needle = f"[[{note.title}]]"
+    candidates = list(
+        (
+            await db.execute(
+                select(Note).where(
+                    Note.user_id == ctx.user_id,
+                    Note.deleted_at.is_(None),
+                    Note.id != note_id,
+                    Note.content.like(f"%[[%"),
+                )
+            )
+        ).scalars()
+    )
+    links = []
+    for cand in candidates:
+        if needle in cand.content:
+            idx = cand.content.find(needle)
+            excerpt = cand.content[max(0, idx - 40) : idx + len(needle) + 40].replace("\n", " ")
+            links.append({"id": cand.id, "title": cand.title, "excerpt": excerpt})
+    return links
+
+
+@router.get("/{note_id}/related")
+async def related_notes(db: SessionDep, ctx: UserDep, note_id: str, k: int = 3):
+    """相关笔记推荐：基于笔记向量质心的语义近邻（Reor 式自动关联）。"""
+    import numpy as np
+    from app.models.smart import NoteChunk
+
+    chunks = list(
+        (
+            await db.execute(
+                select(NoteChunk)
+                .where(NoteChunk.note_id == note_id, NoteChunk.embedding.isnot(None))
+            )
+        ).scalars()
+    )
+    if not chunks:
+        return []
+    dim = chunks[0].dim
+    mats = [np.frombuffer(c.embedding, dtype=np.float32) for c in chunks if c.dim == dim]
+    if not mats:
+        return []
+    centroid = np.mean(np.stack(mats), axis=0)
+
+    rows = (
+        await db.execute(
+            select(NoteChunk, Note)
+            .join(Note, Note.id == NoteChunk.note_id)
+            .where(
+                NoteChunk.embedding.isnot(None),
+                Note.deleted_at.is_(None),
+                NoteChunk.note_id != note_id,
+            )
+        )
+    ).all()
+    ids, mats2 = [], []
+    for chunk, note in rows:
+        if chunk.dim != dim:
+            continue
+        ids.append((chunk.note_id, note.title))
+        mats2.append(np.frombuffer(chunk.embedding, dtype=np.float32))
+    if not mats2:
+        return []
+    matrix = np.stack(mats2)
+    norm = np.linalg.norm(matrix, axis=1) * (np.linalg.norm(centroid) or 1e-9)
+    scores = (matrix @ centroid) / norm
+    top_idx = np.argsort(scores)[::-1][:k]
+
+    # 同一篇笔记的多个块去重，保留最高分
+    best: dict[str, float] = {}
+    for i in top_idx:
+        nid, title = ids[i]
+        best[nid] = max(best.get(nid, 0.0), float(scores[i]))
+    return [
+        {"id": nid, "title": title, "score": round(score, 4)}
+        for nid, score in sorted(best.items(), key=lambda x: -x[1])[:k]
+    ]

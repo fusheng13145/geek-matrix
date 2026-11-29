@@ -36,7 +36,9 @@ import {
   exportAllNotesUrl,
   exportNoteUrl,
   generateFlashcards,
+  getBacklinks,
   getGraph,
+  getRelated,
   listTrash,
   purgeTrashItem,
   restoreTrashItem,
@@ -101,6 +103,10 @@ export default function Knowledge() {
   const [askQuestion, setAskQuestion] = useState("");
   const [askResult, setAskResult] = useState<AskResult | null>(null);
   const [asking, setAsking] = useState(false);
+
+  // 反向链接 / 相关笔记
+  const [backlinks, setBacklinks] = useState<{ id: string; title: string; excerpt: string }[] | null>(null);
+  const [related, setRelated] = useState<{ id: string; title: string; score: number }[] | null>(null);
 
   // 回收站
   const [trashOpen, setTrashOpen] = useState(false);
@@ -194,9 +200,16 @@ export default function Knowledge() {
     setMindmap(null);
     setCards(null);
     try {
-      const [mm, fc] = await Promise.all([getMindmap(id), listFlashcards(id)]);
+      const [mm, fc, bl, rel] = await Promise.all([
+        getMindmap(id),
+        listFlashcards(id),
+        getBacklinks(id).catch(() => []),
+        getRelated(id).catch(() => []),
+      ]);
       setMindmap(mm);
       setCards(fc);
+      setBacklinks(bl);
+      setRelated(rel);
     } catch {
       /* 导图/闪卡加载失败不阻塞笔记展示 */
     }
@@ -679,6 +692,34 @@ export default function Knowledge() {
                 ))
               )}
             </Card>
+
+            {/* 反向链接 */}
+            {backlinks && backlinks.length > 0 && (
+              <Card title={`反向链接 · ${backlinks.length} 篇`} size="small" style={{ marginTop: 16 }}>
+                {backlinks.map((b) => (
+                  <div key={b.id} style={{ padding: "4px 0" }}>
+                    <a onClick={() => openDetail(b.id)} style={{ fontWeight: 600 }}>
+                      {b.title}
+                    </a>
+                    <div style={{ fontSize: 12, color: "#8b93a7" }}>…{b.excerpt}…</div>
+                  </div>
+                ))}
+              </Card>
+            )}
+
+            {/* 相关笔记推荐（语义） */}
+            {related && related.length > 0 && (
+              <Card title="相关笔记（语义推荐）" size="small" style={{ marginTop: 16 }}>
+                {related.map((r) => (
+                  <div key={r.id} style={{ display: "flex", alignItems: "center", padding: "4px 0" }}>
+                    <a onClick={() => openDetail(r.id)}>{r.title}</a>
+                    <Tag color="blue" style={{ marginLeft: 8 }}>
+                      {Math.round(r.score * 100)}%
+                    </Tag>
+                  </div>
+                ))}
+              </Card>
+            )}
           </>
         )}
       </Drawer>
