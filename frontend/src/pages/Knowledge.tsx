@@ -39,6 +39,7 @@ import {
   getBacklinks,
   getGraph,
   getRelated,
+  listProjects,
   listTrash,
   purgeTrashItem,
   restoreTrashItem,
@@ -136,6 +137,7 @@ export default function Knowledge() {
   });
 
   const { data: tags = [] } = useQuery({ queryKey: ["tags"], queryFn: listTags });
+  const { data: projects = [] } = useQuery({ queryKey: ["projects"], queryFn: () => listProjects({}) });
 
   const isSearch = q !== "" && searchMode === "keyword";
   const hits = isSearch ? (raw as SearchHit[]) : [];
@@ -216,7 +218,7 @@ export default function Knowledge() {
   }
 
   function startEdit(d: NoteDetail) {
-    editForm.setFieldsValue({ title: d.title, content: d.content, tags: d.tags });
+    editForm.setFieldsValue({ title: d.title, content: d.content, tags: d.tags, project_id: d.project_id });
     setEditing(true);
   }
 
@@ -596,6 +598,13 @@ export default function Knowledge() {
             <Form.Item name="tags" label="标签">
               <Select mode="tags" open={false} suffixIcon={null} placeholder="输入后回车添加" />
             </Form.Item>
+            <Form.Item name="project_id" label="所属项目">
+              <Select
+                allowClear
+                placeholder="可选"
+                options={projects.map((pj) => ({ value: pj.id, label: pj.name }))}
+              />
+            </Form.Item>
             <Form.Item name="content" label="内容（Markdown）">
               <Input.TextArea rows={22} style={{ fontFamily: "monospace" }} />
             </Form.Item>
@@ -610,6 +619,9 @@ export default function Knowledge() {
         {detail && !editing && (
           <>
             <div style={{ marginBottom: 8 }}>
+              {detail.project_id && (
+                <Tag color="geekblue">{projects.find((pj) => pj.id === detail.project_id)?.name ?? "项目"}</Tag>
+              )}
               {detail.tags.map((t) => (
                 <Tag key={t}>#{t}</Tag>
               ))}
@@ -753,6 +765,13 @@ export default function Knowledge() {
         <Form form={createForm} layout="vertical" onFinish={(v) => createMut.mutate(v)}>
           <Form.Item name="title" label="标题" rules={[{ required: true, message: "请输入标题" }]}>
             <Input />
+          </Form.Item>
+          <Form.Item name="project_id" label="所属项目">
+            <Select
+              allowClear
+              placeholder="可选：归属到某个项目"
+              options={projects.map((pj) => ({ value: pj.id, label: pj.name }))}
+            />
           </Form.Item>
           <Form.Item name="tags" label="标签">
             <Select mode="tags" open={false} suffixIcon={null} placeholder="输入后回车添加" />

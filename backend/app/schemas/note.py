@@ -9,12 +9,14 @@ class NoteCreate(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     content: str = ""
     tags: list[str] = []
+    project_id: str | None = None
 
 
 class NoteUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     content: str | None = None
     tags: list[str] | None = None
+    project_id: str | None = None
 
 
 class NoteOut(BaseModel):
@@ -27,6 +29,7 @@ class NoteOut(BaseModel):
     author: str
     duration_sec: int
     tags: list[str] = []
+    project_id: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -42,6 +45,7 @@ class NoteOut(BaseModel):
             author=note.author,
             duration_sec=note.duration_sec,
             tags=[t.name for t in note.tags],
+            project_id=note.project_id,
             created_at=note.created_at,
             updated_at=note.updated_at,
         )
@@ -54,6 +58,7 @@ class NoteSummary(BaseModel):
     source_type: str
     source_url: str
     tags: list[str] = []
+    project_id: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -66,6 +71,7 @@ class NoteSummary(BaseModel):
             source_type=note.source_type,
             source_url=note.source_url,
             tags=[t.name for t in note.tags],
+            project_id=note.project_id,
             created_at=note.created_at,
             updated_at=note.updated_at,
         )

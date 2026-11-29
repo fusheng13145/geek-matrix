@@ -14,7 +14,7 @@ import {
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs, { Dayjs } from "dayjs";
-import { createTodo, deleteTodo, listTodos, updateTodo } from "../api";
+import { createTodo, deleteTodo, listProjects, listTodos, updateTodo } from "../api";
 import type { Todo } from "../api/types";
 
 const PRIORITY_COLORS: Record<string, string> = { high: "red", medium: "orange", low: "blue" };
@@ -30,6 +30,8 @@ export default function Todos() {
     queryKey: ["todos", status, priority],
     queryFn: () => listTodos({ status, priority }),
   });
+
+  const { data: projects = [] } = useQuery({ queryKey: ["projects"], queryFn: () => listProjects({}) });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["todos"] });
 
@@ -49,11 +51,12 @@ export default function Todos() {
     onSuccess: invalidate,
   });
 
-  async function submit(values: { title: string; priority?: string; due_at?: Dayjs }) {
+  async function submit(values: { title: string; priority?: string; due_at?: Dayjs; project_id?: string }) {
     await createMut.mutateAsync({
       title: values.title,
       priority: values.priority ?? "medium",
       due_at: values.due_at ? values.due_at.toISOString() : null,
+      project_id: values.project_id || null,
     });
   }
 
@@ -81,6 +84,14 @@ export default function Todos() {
           </Form.Item>
           <Form.Item name="due_at">
             <DatePicker showTime placeholder="截止时间" />
+          </Form.Item>
+          <Form.Item name="project_id">
+            <Select
+              allowClear
+              placeholder="所属项目"
+              style={{ width: 160 }}
+              options={projects.map((pj) => ({ value: pj.id, label: pj.name }))}
+            />
           </Form.Item>
           <Form.Item>
             <Button type="primary" icon={<PlusOutlined />} htmlType="submit" loading={createMut.isPending}>
@@ -150,6 +161,11 @@ export default function Todos() {
                 {t.source === "parse" && (
                   <Tag style={{ marginLeft: 8 }} color="purple">
                     来自解析
+                  </Tag>
+                )}
+                {t.project_id && (
+                  <Tag style={{ marginLeft: 4 }} color="geekblue">
+                    {projects.find((pj) => pj.id === t.project_id)?.name ?? "项目"}
                   </Tag>
                 )}
               </div>

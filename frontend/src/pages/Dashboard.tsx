@@ -1,4 +1,4 @@
-import { Button, Card, Col, Empty, Input, List, Row, Segmented, Tag, Timeline, Typography } from "antd";
+import { Button, Card, Col, Empty, Input, List, Progress, Row, Segmented, Tag, Timeline, Typography } from "antd";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import {
@@ -11,7 +11,8 @@ import {
   PlusOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { answerReview, createNote, createTodo, getDashboard, weeklyStats } from "../api";
+import { answerReview, createNote, createTodo, getDashboard, listProjects, weeklyStats } from "../api";
+import { useNavigate } from "react-router-dom";
 import { PomodoroCard } from "../components/PomodoroCard";
 import { HeatmapGrid } from "../components/HeatmapGrid";
 import { parseStatusLabel } from "../utils/labels";
@@ -82,6 +83,11 @@ export default function Dashboard() {
     refetchInterval: 15000,
   });
   const { data: heatmap } = useQuery({ queryKey: ["heatmap"], queryFn: () => weeklyStats(182) });
+  const navigate = useNavigate();
+  const { data: activeProjects = [] } = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => listProjects({ status: "active" }),
+  });
 
   const d: DashboardData | undefined = data;
   const pendingToday = d?.todos_today.filter((t) => t.status === "pending") ?? [];
@@ -230,6 +236,33 @@ export default function Dashboard() {
       {/* 主列 + 侧栏：左侧放需要宽度的工作区，右侧放轻量速览 */}
       <Row gutter={[14, 14]} style={{ marginTop: 4 }} align="top">
         <Col span={16}>
+          {activeProjects.length > 0 && (
+            <Card
+              title={`进行中项目 · ${activeProjects.length}`}
+              size="small"
+              className="gm-card"
+              style={{ marginBottom: 14 }}
+            >
+              {activeProjects.slice(0, 4).map((pj) => {
+                const pct = pj.todos_total > 0 ? Math.round((pj.todos_done / pj.todos_total) * 100) : 0;
+                return (
+                  <div key={pj.id} style={{ marginBottom: 10 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontWeight: 600, fontSize: 13 }}>{pj.name}</span>
+                      <span style={{ marginLeft: "auto", fontSize: 11, color: "#8b93a7" }}>
+                        {pj.todos_done}/{pj.todos_total} 任务
+                      </span>
+                    </div>
+                    <Progress percent={pct} size="small" showInfo={false} />
+                  </div>
+                );
+              })}
+              <a onClick={() => navigate("/projects")} style={{ fontSize: 12 }}>
+                查看全部项目 →
+              </a>
+            </Card>
+          )}
+
           <Card title="今日待办" size="small" className="gm-card" loading={isLoading}>
             {pendingToday.length === 0 ? (
               <EmptyHint text="暂无今日待办" />

@@ -9,6 +9,7 @@ export interface Todo {
   due_at: string | null;
   source: string;
   source_ref: string;
+  project_id: string | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -34,6 +35,7 @@ export interface NoteSummary {
   source_type: string;
   source_url: string;
   tags: string[];
+  project_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -182,4 +184,27 @@ export interface MindmapData {
   title: string;
   tree: { title: string; key: string; children: { title: string; key: string; children: unknown[] }[] }[];
   markdown: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  status: string;
+  tech_stack: string[];
+  repo_url: string;
+  local_path: string;
+  start_date: string | null;
+  todos_total: number;
+  todos_done: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectDetail extends Project {
+  todos: { id: string; title: string; status: string; priority: string; due_at: string | null }[];
+  events: { id: string; title: string; start_at: string; all_day: boolean }[];
+  notes: { id: string; title: string; status: string; updated_at: string }[];
+  events_count: number;
+  notes_count: number;
 }

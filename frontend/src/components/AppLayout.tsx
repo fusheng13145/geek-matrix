@@ -5,6 +5,7 @@ import {
   DatabaseOutlined,
   DownloadOutlined,
   HomeOutlined,
+  AppstoreOutlined,
   SettingOutlined,
 } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -15,6 +16,7 @@ const ITEMS = [
   { key: "/", icon: <HomeOutlined />, label: "工作台" },
   { key: "/parsing", icon: <DownloadOutlined />, label: "视频解析" },
   { key: "/knowledge", icon: <DatabaseOutlined />, label: "知识库" },
+  { key: "/projects", icon: <AppstoreOutlined />, label: "项目管理" },
   { key: "/todos", icon: <CheckSquareOutlined />, label: "待办清单" },
   { key: "/schedule", icon: <CalendarOutlined />, label: "日程管理" },
   { key: "/settings", icon: <SettingOutlined />, label: "设置" },

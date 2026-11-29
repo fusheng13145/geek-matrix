@@ -29,6 +29,10 @@ class Note(Base, PkMixin, TimestampMixin, UserMixin, SoftDeleteMixin):
     source_url: Mapped[str] = mapped_column(String(500), default="")
     author: Mapped[str] = mapped_column(String(100), default="")
     duration_sec: Mapped[int] = mapped_column(Integer, default=0)
+    # 关联项目（可空）
+    project_id: Mapped[str | None] = mapped_column(
+        String(36), nullable=True, index=True
+    )
 
     tags: Mapped[list["Tag"]] = relationship(
         secondary="note_tags", lazy="selectin", order_by="Tag.name"

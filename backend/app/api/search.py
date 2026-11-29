@@ -7,10 +7,20 @@ from sqlalchemy import select
 from app.api.deps import SessionDep, UserDep
 from app.models.event import Event
 from app.models.note import Note
+from app.models.project import Project
 from app.models.todo import Todo
 from app.plugins.ai.llm import LLMClient
 from app.services import embedding as embedding_service
 from app.services import note_service
+
+
+def _parse_tech(raw: str) -> list:
+    import json
+
+    try:
+        return list(json.loads(raw or "[]"))
+    except ValueError:
+        return []
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -75,7 +85,25 @@ async def global_search(db: SessionDep, ctx: UserDep, q: str = Query(min_length=
             )
         ).scalars()
     )
+    projects = list(
+        (
+            await db.execute(
+                select(Project)
+                .where(
+                    Project.user_id == ctx.user_id,
+                    Project.deleted_at.is_(None),
+                    (Project.name.ilike(like)) | (Project.description.ilike(like)),
+                )
+                .order_by(Project.updated_at.desc())
+                .limit(5)
+            )
+        ).scalars()
+    )
     return {
+        "projects": [
+            {"id": pj.id, "name": pj.name, "status": pj.status, "tech_stack": _parse_tech(pj.tech_stack)}
+            for pj in projects
+        ],
         "notes": [
             {"id": n.id, "title": n.title, "status": n.status, "tags": [t.name for t in n.tags]}
             for n in notes

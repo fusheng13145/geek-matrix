@@ -91,8 +91,12 @@ export const createTodo = (body: {
   description?: string;
   priority?: string;
   due_at?: string | null;
+  project_id?: string | null;
 }) => request<import("./types").Todo>("/todos", json(body));
-export const updateTodo = (id: string, body: Partial<{ title: string; description: string; priority: string; status: string; due_at: string | null }>) =>
+export const updateTodo = (
+  id: string,
+  body: Partial<{ title: string; description: string; priority: string; status: string; due_at: string | null; project_id: string | null }>,
+) =>
   request<import("./types").Todo>(`/todos/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 export const deleteTodo = (id: string) => request<{ ok: boolean }>(`/todos/${id}`, { method: "DELETE" });
 
@@ -134,10 +138,38 @@ export const listTags = () => request<{ name: string; count: number }[]>("/notes
 export const exportNoteUrl = (id: string) => `${BASE}/notes/${id}/export`;
 export const exportAllNotesUrl = () => `${BASE}/notes/export/all`;
 
+// ---------- 项目管理 ----------
+export const listProjects = (params: { status?: string; q?: string } = {}) =>
+  request<import("./types").Project[]>(`/projects${toQuery(params)}`);
+export const createProject = (body: {
+  name: string;
+  description?: string;
+  status?: string;
+  tech_stack?: string[];
+  repo_url?: string;
+  local_path?: string;
+}) => request<import("./types").Project>("/projects", json(body));
+export const updateProject = (
+  id: string,
+  body: Partial<{
+    name: string;
+    description: string;
+    status: string;
+    tech_stack: string[];
+    repo_url: string;
+    local_path: string;
+  }>,
+) => request<import("./types").Project>(`/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+export const deleteProject = (id: string) =>
+  request<{ ok: boolean }>(`/projects/${id}`, { method: "DELETE" });
+export const getProjectDetail = (id: string) =>
+  request<import("./types").ProjectDetail>(`/projects/${id}`);
+
 // ---------- 智能检索 / RAG / 复习 / 闪卡 / 导图 / 翻译 ----------
 export const semanticSearch = (q: string, k = 8) =>
   request<import("./types").SemanticHit[]>(`/search/semantic?q=${encodeURIComponent(q)}&k=${k}`);
 export interface GlobalSearchResult {
+  projects: { id: string; name: string; status: string; tech_stack: string[] }[];
   notes: { id: string; title: string; status: string; tags: string[] }[];
   todos: { id: string; title: string; status: string; priority: string }[];
   events: { id: string; title: string; start_at: string; all_day: boolean }[];

@@ -77,7 +77,10 @@ async def _reload_note(session: AsyncSession, note_id: str) -> Note:
 
 
 async def create_note(session: AsyncSession, data: NoteCreate, user_id: str = DEFAULT_USER_ID, **source_fields) -> Note:
-    note = Note(user_id=user_id, title=data.title, content=data.content, **source_fields)
+    note = Note(
+        user_id=user_id, title=data.title, content=data.content,
+        project_id=data.project_id, **source_fields,
+    )
     note.knowledge_points = []
     session.add(note)
     await session.flush()
@@ -94,6 +97,8 @@ async def update_note(session: AsyncSession, note: Note, data: NoteUpdate) -> No
         note.title = data.title
     if data.content is not None:
         note.content = data.content
+    if data.project_id is not None:
+        note.project_id = data.project_id or None
     tag_names: list[str] | None = None
     if data.tags is not None:
         tags = await _sync_tags(session, note, data.tags)

@@ -19,3 +19,7 @@ class Event(Base, PkMixin, TimestampMixin, UserMixin, SoftDeleteMixin):
     # 来源：manual 手动 / parse 视频解析 / review 复习联动（阶段四）
     source: Mapped[str] = mapped_column(String(20), default="manual")
     source_ref: Mapped[str] = mapped_column(String(100), default="")
+    # 关联项目（可空）
+    project_id: Mapped[str | None] = mapped_column(
+        String(36), nullable=True, index=True
+    )

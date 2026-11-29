@@ -9,6 +9,7 @@ from app.api.deps import SessionDep, UserDep
 from app.models.base import utcnow
 from app.models.event import Event
 from app.models.note import Note
+from app.models.project import Project
 from app.models.todo import Todo
 from app.services import embedding as embedding_service
 from app.services import note_service
@@ -48,7 +49,21 @@ async def list_trash(db: SessionDep, ctx: UserDep):
             )
         ).scalars()
     )
+    projects = list(
+        (
+            await db.execute(
+                select(Project)
+                .where(Project.user_id == ctx.user_id, Project.deleted_at.isnot(None))
+                .order_by(Project.deleted_at.desc())
+                .limit(200)
+            )
+        ).scalars()
+    )
     return {
+        "projects": [
+            {"id": pj.id, "title": pj.name, "deleted_at": pj.deleted_at, "kind": "project"}
+            for pj in projects
+        ],
         "notes": [
             {"id": n.id, "title": n.title, "deleted_at": n.deleted_at, "kind": "note"}
             for n in notes
@@ -71,6 +86,8 @@ async def _get_trash_item(db, kind: str, item_id: str, user_id: str):  # noqa: A
         stmt = select(Todo).where(Todo.id == item_id, Todo.deleted_at.isnot(None))
     elif kind == "event":
         stmt = select(Event).where(Event.id == item_id, Event.deleted_at.isnot(None))
+    elif kind == "project":
+        stmt = select(Project).where(Project.id == item_id, Project.deleted_at.isnot(None))
     else:
         raise HTTPException(400, f"未知类型：{kind}")
     return (await db.execute(stmt)).scalar_one_or_none()

@@ -10,6 +10,7 @@ class TodoCreate(BaseModel):
     description: str = ""
     priority: TodoPriority = TodoPriority.MEDIUM
     due_at: datetime | None = None
+    project_id: str | None = None
 
 
 class TodoUpdate(BaseModel):
@@ -18,6 +19,7 @@ class TodoUpdate(BaseModel):
     priority: TodoPriority | None = None
     due_at: datetime | None = None
     status: str | None = Field(default=None, pattern="^(pending|done)$")
+    project_id: str | None = None
 
 
 class TodoOut(BaseModel):
@@ -29,6 +31,7 @@ class TodoOut(BaseModel):
     due_at: datetime | None
     source: str
     source_ref: str
+    project_id: str | None = None
     completed_at: datetime | None
     created_at: datetime
     updated_at: datetime

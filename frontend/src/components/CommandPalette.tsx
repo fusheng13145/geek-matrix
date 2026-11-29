@@ -14,6 +14,7 @@ import {
   SoundOutlined,
 } from "@ant-design/icons";
 import { globalSearch, semanticSearch } from "../api";
+import { AppstoreOutlined } from "@ant-design/icons";
 
 export interface PaletteAction {
   key: string;
@@ -49,6 +50,7 @@ export function CommandPalette({
   const [notes, setNotes] = useState<{ id: string; title: string; status: string }[]>([]);
   const [todos, setTodos] = useState<{ id: string; title: string; status: string }[]>([]);
   const [events, setEvents] = useState<{ id: string; title: string }[]>([]);
+  const [projects, setProjects] = useState<{ id: string; name: string; status: string }[]>([]);
   const [semantics, setSemantics] = useState<{ id: string; title: string }[]>([]);
   const inputRef = useRef<InputRef>(null);
 
@@ -72,6 +74,7 @@ export function CommandPalette({
         setNotes(res.notes);
         setTodos(res.todos);
         setEvents(res.events);
+        setProjects(res.projects ?? []);
         if (res.notes.length === 0 && res.todos.length === 0 && res.events.length === 0) {
           // 关键词无命中 → 回退语义检索（按含义找）
           const sem = await semanticSearch(q.trim(), 5).catch(() => []);
@@ -150,6 +153,20 @@ export function CommandPalette({
                 label={n.title}
                 suffix={n.status === "draft" ? <Tag color="orange">草稿</Tag> : undefined}
                 onClick={() => go("/knowledge")}
+              />
+            ))}
+          </Section>
+        )}
+
+        {!loading && projects.length > 0 && (
+          <Section title="项目">
+            {projects.map((pj) => (
+              <Row
+                key={pj.id}
+                icon={<AppstoreOutlined />}
+                label={pj.name}
+                suffix={<Tag>{pj.status === "active" ? "进行中" : pj.status}</Tag>}
+                onClick={() => go("/projects")}
               />
             ))}
           </Section>

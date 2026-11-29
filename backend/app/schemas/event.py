@@ -9,6 +9,7 @@ class EventCreate(BaseModel):
     start_at: datetime
     end_at: datetime | None = None
     all_day: bool = False
+    project_id: str | None = None
 
 
 class EventUpdate(BaseModel):
@@ -17,6 +18,7 @@ class EventUpdate(BaseModel):
     start_at: datetime | None = None
     end_at: datetime | None = None
     all_day: bool | None = None
+    project_id: str | None = None
 
 
 class EventOut(BaseModel):
@@ -28,6 +30,7 @@ class EventOut(BaseModel):
     all_day: bool
     source: str
     source_ref: str
+    project_id: str | None = None
     created_at: datetime
     updated_at: datetime
 
