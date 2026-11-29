@@ -10,6 +10,9 @@ import {
 } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { Button } from "antd";
+import { MoonOutlined, SunOutlined } from "@ant-design/icons";
+import { useThemeMode } from "../theme";
 import { CommandPalette } from "./CommandPalette";
 
 const ITEMS = [
@@ -26,6 +29,7 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const { mode, toggle } = useThemeMode();
 
   // Ctrl+K 全局命令面板
   useState(() => {
@@ -58,6 +62,16 @@ export function AppLayout() {
           onClick={({ key }) => navigate(key)}
           style={{ borderInlineEnd: "none", paddingInline: 8 }}
         />
+        <div style={{ position: "absolute", bottom: 44, width: "100%", textAlign: "center" }}>
+          <Button
+            type="text"
+            size="small"
+            icon={mode === "dark" ? <SunOutlined /> : <MoonOutlined />}
+            onClick={toggle}
+          >
+            {mode === "dark" ? "浅色模式" : "深色模式"}
+          </Button>
+        </div>
       </Layout.Sider>
       <Layout.Content style={{ padding: "22px 28px", overflow: "auto" }}>
         <div className="page">

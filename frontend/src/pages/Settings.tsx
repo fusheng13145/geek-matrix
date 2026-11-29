@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { App, Button, Card, Form, Input, Space, Spin, Switch, Table, Tag, Typography } from "antd";
+import { App, Button, Card, Form, Input, Space, Spin, Switch, Table, Tag, Typography, Upload } from "antd";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   authStatus,
   getMe,
   getSystemStatus,
   getToken,
+  exportBackup,
+  importBackup,
   listSettings,
   login,
   logout,
@@ -57,6 +59,32 @@ export default function Settings() {
       ),
     onError: (e: Error) => message.error(e.message),
   });
+
+  async function exportJson() {
+    const data = await exportBackup();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `geek-matrix-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    message.success("全库 JSON 已导出");
+  }
+
+  async function importJson(file: File) {
+    try {
+      const text = await file.text();
+      const res = await importBackup(JSON.parse(text));
+      const c = res.imported;
+      message.success(
+        `导入完成：项目 ${c.projects} · 笔记 ${c.notes} · 待办 ${c.todos} · 日程 ${c.events}`,
+      );
+      qc.invalidateQueries();
+    } catch (e) {
+      message.error((e as Error).message || "导入失败");
+    }
+    return false;
+  }
 
   const updateMut = useMutation({
     mutationFn: ({ pluginId, body }: { pluginId: string; body: { enabled?: boolean; config?: Record<string, unknown> } }) =>
@@ -161,14 +189,27 @@ export default function Settings() {
             本机单用户模式（AUTH_ENABLED=false），数据归属于默认用户，无需登录。
           </Typography.Text>
         )}
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <Button size="small" onClick={() => backupMut.mutate()} loading={backupMut.isPending}>
             立即备份到 WebDAV
           </Button>
-          <Typography.Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
-            在下方 tool.webdav 中配置网盘地址与账号（坚果云/群晖等均可）
-          </Typography.Text>
+          <Button size="small" onClick={exportJson}>
+            导出全库 JSON
+          </Button>
+          <Upload
+            beforeUpload={(file) => {
+              void importJson(file as unknown as File);
+              return false;
+            }}
+            showUploadList={false}
+            accept=".json"
+          >
+            <Button size="small">导入 JSON</Button>
+          </Upload>
         </div>
+        <Typography.Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 6 }}>
+          WebDAV：在下方 tool.webdav 中配置网盘地址与账号（坚果云/群晖等均可）；JSON 导入为增量合并（同名跳过）
+        </Typography.Text>
       </Card>
 
       <Typography.Title level={4}>插件调用统计</Typography.Title>

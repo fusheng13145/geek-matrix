@@ -3,12 +3,42 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
+/* ---- 主题变量（深色模式由 html[data-theme=dark] 覆盖） ---- */
+:root {
+  --gm-page-bg: #f4f6fb;
+  --gm-card-bg: #ffffff;
+  --gm-text: #2b2f3a;
+  --gm-text-sub: #8b93a7;
+  --gm-border: #eef0f6;
+  --gm-border-hover: #c5d0ff;
+  --gm-row-bg: #ffffff;
+  --gm-row-hover: #f8faff;
+  --gm-title: #232842;
+  --hm-0: #eef0f6;
+  --gm-mark-bg: #ffe58f;
+}
+
+html[data-theme="dark"] {
+  --gm-page-bg: #141414;
+  --gm-card-bg: #1f1f1f;
+  --gm-text: #e8e8e8;
+  --gm-text-sub: #8b93a7;
+  --gm-border: #303030;
+  --gm-border-hover: #3a4a8f;
+  --gm-row-bg: #1f1f1f;
+  --gm-row-hover: #262626;
+  --gm-title: #f0f0f0;
+  --hm-0: #2a2a2a;
+  --gm-mark-bg: #8a6d00;
+}
+
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
-  background: #f4f6fb;
+  background: var(--gm-page-bg);
+  color: var(--gm-text);
 }
 
 /* ---- 全局滚动条 ---- */
@@ -17,11 +47,11 @@ body,
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d4d9e8;
+  background: #6b728055;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #b8c1d9;
+  background: #6b728099;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -47,11 +77,11 @@ body,
 .page-title {
   font-size: 22px;
   font-weight: 700;
-  color: #232842;
+  color: var(--gm-title);
   letter-spacing: 0.5px;
 }
 .page-subtitle {
-  color: #8b93a7;
+  color: var(--gm-text-sub);
   font-size: 13px;
   margin-top: 2px;
 }
@@ -65,44 +95,57 @@ body,
 }
 
 .gm-row-card {
-  border: 1px solid #eef0f6;
+  border: 1px solid var(--gm-border);
   border-radius: 10px;
   padding: 12px 16px;
   margin-bottom: 10px;
-  background: #fff;
+  background: var(--gm-row-bg);
   transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
   cursor: pointer;
 }
 .gm-row-card:hover {
-  border-color: #c5d0ff;
+  border-color: var(--gm-border-hover);
   box-shadow: 0 4px 14px rgba(79, 110, 242, 0.1);
   transform: translateY(-1px);
+}
+
+.gm-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--gm-card-bg);
+  border-radius: 10px;
+  border: 1px solid var(--gm-border);
+  margin-bottom: 14px;
 }
 
 /* ---- Markdown 渲染 ---- */
 .markdown-body {
   line-height: 1.8;
   word-break: break-word;
+  color: var(--gm-text);
 }
 .markdown-body h1,
 .markdown-body h2,
 .markdown-body h3 {
   margin: 0.8em 0 0.4em;
-  color: #232842;
+  color: var(--gm-title);
 }
 .markdown-body blockquote {
   margin: 0.5em 0;
   padding: 0.4em 1em;
   border-left: 3px solid #c5d0ff;
-  color: #5a6180;
-  background: #f7f8ff;
+  color: var(--gm-text-sub);
+  background: var(--gm-row-hover);
   border-radius: 0 6px 6px 0;
 }
 .markdown-body ul {
   padding-left: 1.4em;
 }
 .markdown-body mark {
-  background: #ffe58f;
+  background: var(--gm-mark-bg);
   padding: 0 2px;
   border-radius: 3px;
 }
@@ -132,12 +175,12 @@ body,
 .brand-name {
   font-size: 17px;
   font-weight: 700;
-  color: #f2f4ff;
+  color: var(--gm-title);
   line-height: 1.2;
 }
 .brand-sub {
   font-size: 11px;
-  color: #8d96c4;
+  color: var(--gm-text-sub);
   margin-top: 2px;
 }
 
@@ -158,15 +201,15 @@ body,
 .stat-value {
   font-size: 24px;
   font-weight: 700;
-  color: #232842;
+  color: var(--gm-title);
   line-height: 1.2;
 }
 .stat-label {
   font-size: 12px;
-  color: #8b93a7;
+  color: var(--gm-text-sub);
 }
 
-/* ---- 紧凑空态（避免卡片被撑高） ---- */
+/* ---- 紧凑空态 ---- */
 .compact-empty .ant-empty-image {
   height: 44px;
 }
@@ -179,7 +222,7 @@ body,
 .score-track {
   width: 64px;
   height: 6px;
-  background: #e8ebf5;
+  background: var(--gm-border);
   border-radius: 3px;
   overflow: hidden;
   display: inline-block;
@@ -193,34 +236,34 @@ body,
 
 /* ---- 上传区 ---- */
 .gm-dragger .ant-upload-drag {
-  background: #fff;
-  border: 1.5px dashed #c5d0ff;
+  background: var(--gm-card-bg);
+  border: 1.5px dashed var(--gm-border-hover);
   border-radius: 12px;
   transition: all 0.2s ease;
 }
 .gm-dragger .ant-upload-drag:hover {
   border-color: #4f6ef2;
-  background: #f8faff;
+  background: var(--gm-row-hover);
 }
 .gm-dragger .ant-upload-text {
   font-weight: 600;
-  color: #2b2f3a;
+  color: var(--gm-text);
 }
 
 /* ---- 任务状态条 ---- */
 .job-item {
-  border-left: 3px solid #e8ebf5;
+  border-left: 3px solid var(--gm-border);
   padding: 10px 14px;
   border-radius: 8px;
   margin-bottom: 8px;
-  background: #fff;
-  border-top: 1px solid #f0f0f0;
-  border-right: 1px solid #f0f0f0;
-  border-bottom: 1px solid #f0f0f0;
+  background: var(--gm-row-bg);
+  border-top: 1px solid var(--gm-border);
+  border-right: 1px solid var(--gm-border);
+  border-bottom: 1px solid var(--gm-border);
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 .job-item:hover {
-  background: #f8faff;
+  background: var(--gm-row-hover);
 }
 .job-item[data-status="COMPLETED"] {
   border-left-color: #52c41a;
@@ -235,5 +278,54 @@ body,
 .job-item[data-status="TRANSCRIBING"],
 .job-item[data-status="ANALYZING"] {
   border-left-color: #4f6ef2;
-  background: #f8faff;
+  background: var(--gm-row-hover);
+}
+
+/* ---- 热力图色阶 ---- */
+.hm-0 { background: var(--hm-0); }
+.hm-1 { background: #c7d2fe; }
+.hm-2 { background: #a5b4fc; }
+.hm-3 { background: #818cf8; }
+.hm-4 { background: #4f6ef2; }
+
+/* ---- 命令面板行 ---- */
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--gm-text);
+}
+.palette-row:hover {
+  background: var(--gm-row-hover);
+}
+
+/* ---- 看板 ---- */
+.kanban-col {
+  background: var(--gm-row-bg);
+  border: 1px solid var(--gm-border);
+  border-radius: 10px;
+  padding: 10px;
+  min-height: 300px;
+}
+.kanban-card {
+  background: var(--gm-card-bg);
+  border: 1px solid var(--gm-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  cursor: grab;
+  font-size: 13px;
+}
+.kanban-card:hover {
+  border-color: var(--gm-border-hover);
+}
+.kanban-card.dragging {
+  opacity: 0.4;
+}
+.kanban-col.drag-over {
+  border-color: #4f6ef2;
+  background: var(--gm-row-hover);
 }

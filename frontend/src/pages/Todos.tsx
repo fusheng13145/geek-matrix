@@ -6,6 +6,7 @@ import {
   Form,
   Input,
   Popconfirm,
+  Segmented,
   Select,
   Space,
   Tag,
@@ -15,6 +16,7 @@ import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs, { Dayjs } from "dayjs";
 import { createTodo, deleteTodo, listProjects, listTodos, updateTodo } from "../api";
+import { TodoKanban } from "../components/TodoKanban";
 import type { Todo } from "../api/types";
 
 const PRIORITY_COLORS: Record<string, string> = { high: "red", medium: "orange", low: "blue" };
@@ -24,6 +26,7 @@ export default function Todos() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<string | undefined>();
   const [priority, setPriority] = useState<string | undefined>();
+  const [view, setView] = useState<"list" | "kanban">("list");
   const [form] = Form.useForm();
 
   const { data: todos = [], isLoading } = useQuery({
@@ -102,6 +105,14 @@ export default function Todos() {
       </Card>
 
       <Space style={{ marginBottom: 12 }}>
+        <Segmented
+          value={view}
+          onChange={(v) => setView(v as "list" | "kanban")}
+          options={[
+            { value: "list", label: "列表" },
+            { value: "kanban", label: "看板" },
+          ]}
+        />
         <Select
           allowClear
           placeholder="状态"
@@ -110,6 +121,7 @@ export default function Todos() {
           onChange={setStatus}
           options={[
             { value: "pending", label: "待办" },
+            { value: "in_progress", label: "进行中" },
             { value: "done", label: "已完成" },
           ]}
         />
@@ -127,8 +139,16 @@ export default function Todos() {
         />
       </Space>
 
-      <Card loading={isLoading} size="small">
-        {todos.length === 0 && <Typography.Text type="secondary">暂无待办</Typography.Text>}
+      {view === "kanban" && (
+        <TodoKanban
+          todos={todos}
+          onStatusChange={(id, st) => updateMut.mutate({ id, body: { status: st } })}
+          projectName={(pid) => projects.find((pj) => pj.id === pid)?.name}
+        />
+      )}
+
+      <Card loading={isLoading} size="small" hidden={view === "kanban"}>
+        {todos.length === 0 && view === "list" && <Typography.Text type="secondary">暂无待办</Typography.Text>}
         {todos.map((t: Todo) => {
           const overdue = t.due_at && t.status === "pending" && dayjs(t.due_at).isBefore(dayjs());
           return (
@@ -158,6 +178,11 @@ export default function Todos() {
                 >
                   {t.title}
                 </span>
+                {t.status === "in_progress" && (
+                  <Tag style={{ marginLeft: 8 }} color="orange">
+                    进行中
+                  </Tag>
+                )}
                 {t.source === "parse" && (
                   <Tag style={{ marginLeft: 8 }} color="purple">
                     来自解析

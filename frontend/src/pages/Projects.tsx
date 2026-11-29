@@ -35,6 +35,7 @@ import {
   createProject,
   createTodo,
   deleteProject,
+  getProjectCommits,
   getProjectDetail,
   listProjects,
   updateProject,
@@ -54,6 +55,14 @@ export default function Projects() {
   const [q, setQ] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
+  const [templateKey, setTemplateKey] = useState<string | undefined>();
+
+  const TEMPLATES: Record<string, { label: string; tasks: string[] }> = {
+    web: { label: "Web 应用", tasks: ["需求梳理与技术选型", "搭建项目骨架", "核心功能开发", "接口联调与测试", "部署上线"] },
+    script: { label: "数据/脚本工具", tasks: ["明确输入输出", "原型验证", "功能实现", "整理使用说明"] },
+    learning: { label: "学习项目", tasks: ["收集学习资料", "制定学习计划", "动手实践", "输出总结笔记"] },
+    research: { label: "调研项目", tasks: ["确定调研问题", "收集对比资料", "输出调研报告"] },
+  };
   const [detailId, setDetailId] = useState<string | null>(null);
   const [form] = Form.useForm();
 
@@ -76,12 +85,27 @@ export default function Projects() {
   };
 
   const createMut = useMutation({
-    mutationFn: createProject,
-    onSuccess: () => {
+    mutationFn: (body: Parameters<typeof createProject>[0] & { template?: string }) => {
+      const { template, ...rest } = body;
+      return createProject(rest).then((created) => ({ created, template }));
+    },
+    onSuccess: async ({ created, template }) => {
       setFormOpen(false);
       form.resetFields();
+      setTemplateKey(undefined);
       invalidate();
       message.success("项目已创建");
+      if (template && TEMPLATES[template]) {
+        for (const task of TEMPLATES[template].tasks) {
+          await fetch("/api/todos", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: task, project_id: created.id }),
+          });
+        }
+        message.success(`已按模板预置 ${TEMPLATES[template].tasks.length} 个任务`);
+        invalidate();
+      }
     },
   });
   const updateMut = useMutation({
@@ -147,7 +171,7 @@ export default function Projects() {
       start_date: v.start_date ? v.start_date.format("YYYY-MM-DD") : null,
     };
     if (editing) updateMut.mutate({ id: editing.id, body });
-    else createMut.mutate(body);
+    else createMut.mutate({ ...body, template: templateKey });
   }
 
   return (
@@ -293,6 +317,17 @@ export default function Projects() {
           <Form.Item name="start_date" label="开始日期">
             <DatePicker style={{ width: "100%" }} />
           </Form.Item>
+          {!editing && (
+            <Form.Item label="任务模板（自动预置任务清单）">
+              <Select
+                allowClear
+                placeholder="可选：选择模板后自动创建任务"
+                value={templateKey}
+                onChange={setTemplateKey}
+                options={Object.entries(TEMPLATES).map(([k, v]) => ({ value: k, label: v.label }))}
+              />
+            </Form.Item>
+          )}
         </Form>
       </Modal>
 
@@ -377,6 +412,11 @@ export default function Projects() {
                         )}
                       />
                     ),
+                },
+                {
+                  key: "commits",
+                  label: "Git 动态",
+                  children: <ProjectCommits projectId={detail.id} hasPath={!!detail.local_path} />,
                 },
                 {
                   key: "events",
@@ -478,3 +518,42 @@ function ProjectTodos({ detail, onChanged }: { detail: ProjectDetail; onChanged:
   );
 }
 
+/** 项目 Git 最近提交（基于本地路径，无仓库时友好提示） */
+function ProjectCommits({ projectId, hasPath }: { projectId: string; hasPath: boolean }) {
+  const { data: commits, isLoading } = useQuery({
+    queryKey: ["commits", projectId],
+    queryFn: () => getProjectCommits(projectId, 8),
+    enabled: !!projectId && hasPath,
+  });
+
+  if (!hasPath) {
+    return <Typography.Text type="secondary">填写本地路径后可查看 Git 提交动态</Typography.Text>;
+  }
+  if (isLoading) return <Typography.Text type="secondary">加载中…</Typography.Text>;
+  if (!commits || commits.length === 0) {
+    return <Typography.Text type="secondary">未检测到 Git 提交（确认路径为有效仓库）</Typography.Text>;
+  }
+  return (
+    <List
+      size="small"
+      dataSource={commits}
+      renderItem={(c) => (
+        <List.Item>
+          <List.Item.Meta
+            title={
+              <span>
+                <Tag style={{ marginInlineEnd: 8, fontFamily: "monospace" }}>{c.hash}</Tag>
+                {c.message}
+              </span>
+            }
+            description={
+              <span style={{ fontSize: 12, color: "var(--gm-text-sub)" }}>
+                {c.author} · {new Date(c.date).toLocaleString("zh-CN")}
+              </span>
+            }
+          />
+        </List.Item>
+      )}
+    />
+  );
+}

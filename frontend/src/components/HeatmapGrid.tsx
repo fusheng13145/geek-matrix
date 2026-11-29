@@ -3,7 +3,7 @@
 import { Tooltip } from "antd";
 import { useMemo } from "react";
 
-const LEVEL_COLORS = ["#eef0f6", "#c7d2fe", "#a5b4fc", "#818cf8", "#4f6ef2"];
+
 
 function levelOf(count: number): number {
   if (count <= 0) return 0;
@@ -12,6 +12,8 @@ function levelOf(count: number): number {
   if (count <= 4) return 3;
   return 4;
 }
+
+const LEVEL_TIPS = ["无", "1 篇", "2 篇", "3-4 篇", "5+ 篇"];
 
 export function HeatmapGrid({ days }: { days: { date: string; notes: number }[] }) {
   const columns = useMemo(() => {
@@ -45,15 +47,10 @@ export function HeatmapGrid({ days }: { days: { date: string; notes: number }[] 
           <div key={ci} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
             {col.map((cell, ri) =>
               cell ? (
-                <Tooltip key={ri} title={`${cell.date}：${cell.notes} 篇`}>
+                <Tooltip key={ri} title={`${cell.date}：${LEVEL_TIPS[levelOf(cell.notes)]}`}>
                   <div
-                    style={{
-                      width: 11,
-                      height: 11,
-                      borderRadius: 2,
-                      background: LEVEL_COLORS[levelOf(cell.notes)],
-                      cursor: "default",
-                    }}
+                    className={`hm-${levelOf(cell.notes)}`}
+                    style={{ width: 11, height: 11, borderRadius: 2, cursor: "default" }}
                   />
                 </Tooltip>
               ) : (
@@ -67,8 +64,8 @@ export function HeatmapGrid({ days }: { days: { date: string; notes: number }[] 
         <span>近 {columns.length} 周 · 共 {total} 篇</span>
         <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 3 }}>
           少
-          {LEVEL_COLORS.map((c) => (
-            <span key={c} style={{ width: 9, height: 9, borderRadius: 2, background: c, display: "inline-block" }} />
+          {[0, 1, 2, 3, 4].map((lv) => (
+            <span key={lv} className={`hm-${lv}`} style={{ width: 9, height: 9, borderRadius: 2, display: "inline-block" }} />
           ))}
           多
         </span>

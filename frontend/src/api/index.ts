@@ -202,6 +202,40 @@ export const listFlashcards = (noteId: string) =>
   request<import("./types").FlashcardItem[]>(`/notes/${noteId}/flashcards`);
 export const getMindmap = (noteId: string) =>
   request<import("./types").MindmapData>(`/notes/${noteId}/mindmap`);
+export interface HabitItem {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  today_checked: boolean;
+  streak: number;
+  recent_dates: string[];
+  total_checks: number;
+}
+export const listHabits = () => request<HabitItem[]>("/habits");
+export const createHabit = (name: string, icon?: string) =>
+  request<{ id: string; name: string }>("/habits", json({ name, icon: icon || "✅" }));
+export const toggleHabit = (id: string, date?: string) =>
+  request<{ id: string; checked: boolean; streak: number }>(`/habits/${id}/toggle`, json({ date: date || null }));
+export const deleteHabit = (id: string) =>
+  request<{ ok: boolean }>(`/habits/${id}`, { method: "DELETE" });
+export const getProjectCommits = (projectId: string, limit = 5) =>
+  request<{ hash: string; author: string; date: string; message: string }[]>(
+    `/projects/${projectId}/commits?limit=${limit}`,
+  );
+export const exportBackup = () =>
+  request<{
+    version: number;
+    projects: unknown[];
+    notes: unknown[];
+    todos: unknown[];
+    events: unknown[];
+  }>("/backup/export");
+export const importBackup = (data: unknown) =>
+  request<{ imported: { projects: number; notes: number; todos: number; events: number } }>(
+    "/backup/import",
+    json({ data }),
+  );
 export const getBacklinks = (noteId: string) =>
   request<{ id: string; title: string; excerpt: string }[]>(`/notes/${noteId}/backlinks`);
 export const getRelated = (noteId: string, k = 3) =>

@@ -18,7 +18,7 @@ class TodoUpdate(BaseModel):
     description: str | None = None
     priority: TodoPriority | None = None
     due_at: datetime | None = None
-    status: str | None = Field(default=None, pattern="^(pending|done)$")
+    status: str | None = Field(default=None, pattern="^(pending|in_progress|done)$")
     project_id: str | None = None
 
 

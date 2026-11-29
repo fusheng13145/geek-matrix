@@ -240,17 +240,7 @@ function Row({
   return (
     <div
       onClick={onClick}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        padding: "8px 12px",
-        borderRadius: 8,
-        cursor: "pointer",
-        color: "#2b2f3a",
-      }}
-      onMouseEnter={(e) => (e.currentTarget.style.background = "#f0f3ff")}
-      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+      className="palette-row"
     >
       <span style={{ color: "#4f6ef2" }}>{icon}</span>
       <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

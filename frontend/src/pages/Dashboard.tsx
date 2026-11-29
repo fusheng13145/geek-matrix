@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { answerReview, createNote, createTodo, getDashboard, listProjects, weeklyStats } from "../api";
 import { useNavigate } from "react-router-dom";
 import { PomodoroCard } from "../components/PomodoroCard";
+import { HabitsCard } from "../components/HabitsCard";
 import { HeatmapGrid } from "../components/HeatmapGrid";
 import { parseStatusLabel } from "../utils/labels";
 import type { DashboardData } from "../api/types";
@@ -359,10 +360,13 @@ export default function Dashboard() {
         </Col>
 
         <Col span={8}>
+          <HabitsCard />
+
           <Card
             title="今日复习"
             size="small"
             className="gm-card"
+            style={{ marginTop: 14 }}
             loading={isLoading}
             extra={<Tag color="purple">1/2/4/7/15 天</Tag>}
           >
