@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   App,
@@ -36,6 +36,7 @@ import {
 } from "../api";
 import type { ParseJob } from "../api/types";
 import { MarkdownView } from "../components/MarkdownView";
+import { parseStatusLabel, sourceTypeLabel } from "../utils/labels";
 import { AiImageGeneration } from "../components/leibox/ai-generating/AiImageGeneration";
 
 const ACTIVE = ["PENDING", "EXTRACTING", "TRANSCRIBING", "ANALYZING"];
@@ -61,7 +62,7 @@ const STATUS_STEPS: Record<string, number> = {
   COMPLETED: 4,
 };
 
-const SOURCE_LABEL: Record<string, string> = { local_video: "本地文件", douyin: "抖音", bilibili: "B站" };
+
 
 export default function Parsing() {
   const qc = useQueryClient();
@@ -80,6 +81,26 @@ export default function Parsing() {
     refetchInterval: (query) =>
       (query.state.data as ParseJob[] | undefined)?.some((j) => ACTIVE.includes(j.status)) ? 2500 : false,
   });
+
+  // ---- 桌面通知：任务完成/失败时提醒（需浏览器授权一次） ----
+  const prevJobsRef = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    if ("Notification" in window && Notification.permission === "default") {
+      void Notification.requestPermission();
+    }
+    const prev = prevJobsRef.current;
+    jobs.forEach((j) => {
+      const before = prev.get(j.id);
+      if (before && before !== j.status && (j.status === "COMPLETED" || j.status === "FAILED")) {
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification(j.status === "COMPLETED" ? "极客矩阵 · 解析完成" : "极客矩阵 · 解析失败", {
+            body: `${j.title || "(未命名)"} — ${parseStatusLabel(j.status)}`,
+          });
+        }
+      }
+      prev.set(j.id, j.status);
+    });
+  }, [jobs]);
 
   const { data: detail } = useQuery({
     queryKey: ["parseJob", openJobId],
@@ -240,9 +261,9 @@ export default function Parsing() {
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontWeight: 600, fontSize: 14 }}>{j.title || "(未命名)"}</span>
-                <Tag>{SOURCE_LABEL[j.source_type] ?? j.source_type}</Tag>
+                <Tag>{sourceTypeLabel(j.source_type)}</Tag>
                 <div style={{ flex: 1 }} />
-                <Tag color={STATUS_COLORS[j.status]}>{j.status}</Tag>
+                <Tag color={STATUS_COLORS[j.status]}>{parseStatusLabel(j.status)}</Tag>
               </div>
               <div style={{ color: "#999", fontSize: 12, marginTop: 2 }}>
                 {new Date(j.created_at).toLocaleString("zh-CN")}

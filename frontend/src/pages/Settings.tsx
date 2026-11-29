@@ -14,6 +14,7 @@ import {
   updateSettings,
   webdavBackup,
 } from "../api";
+import { fieldLabel, PLUGIN_TYPE_LABELS } from "../utils/labels";
 import type { PluginConfig, PluginStats, SystemStatus } from "../api/types";
 
 const TYPE_COLORS: Record<string, string> = { source: "blue", ai: "purple", tool: "green" };
@@ -181,7 +182,12 @@ export default function Settings() {
             pagination={false}
             dataSource={stats}
             columns={[
-              { title: "插件", dataIndex: "plugin_id", key: "plugin_id" },
+              {
+                title: "插件",
+                dataIndex: "plugin_id",
+                key: "plugin_id",
+                render: (v: string) => plugins.find((p) => p.plugin_id === v)?.name ?? v,
+              },
               { title: "调用次数", dataIndex: "calls", key: "calls", width: 100 },
               {
                 title: "成功率",
@@ -222,8 +228,7 @@ export default function Settings() {
             title={
               <Space>
                 <span>{p.name}</span>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{p.plugin_id}</Typography.Text>
-                <Tag color={TYPE_COLORS[p.plugin_type] ?? "default"}>{p.plugin_type}</Tag>
+                <Tag color={TYPE_COLORS[p.plugin_type] ?? "default"}>{PLUGIN_TYPE_LABELS[p.plugin_type] ?? p.plugin_type}</Tag>
               </Space>
             }
             extra={
@@ -244,7 +249,7 @@ export default function Settings() {
           >
             <Form layout="vertical" style={{ maxWidth: 560 }}>
               {Object.entries(draft).map(([key, value]) => (
-                <Form.Item key={key} label={key} style={{ marginBottom: 10 }}>
+                <Form.Item key={key} label={fieldLabel(key)} style={{ marginBottom: 10 }}>
                   {typeof value === "boolean" ? (
                     <Switch checked={value} onChange={(v) => setField(p, key, v)} />
                   ) : (

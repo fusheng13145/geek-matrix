@@ -1,13 +1,18 @@
-import { Card, Col, Empty, List, Row, Tag, Timeline, Typography } from "antd";
+import { Button, Card, Col, Empty, Input, List, Row, Segmented, Tag, Timeline, Typography } from "antd";
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarOutlined,
   CheckSquareOutlined,
   DatabaseOutlined,
+  DeleteOutlined,
   DownloadOutlined,
+  LinkOutlined,
+  PlusOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { answerReview, getDashboard } from "../api";
+import { answerReview, createNote, createTodo, getDashboard } from "../api";
+import { parseStatusLabel } from "../utils/labels";
 import type { DashboardData } from "../api/types";
 import type { ParseJob, Todo } from "../api/types";
 
@@ -21,7 +26,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 function StatusBadge({ status }: { status: string }) {
-  return <Tag color={STATUS_COLORS[status] ?? "default"}>{status}</Tag>;
+  return <Tag color={STATUS_COLORS[status] ?? "default"}>{parseStatusLabel(status)}</Tag>;
 }
 
 function greeting() {
@@ -93,6 +98,66 @@ export default function Dashboard() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["dashboard"] }),
   });
 
+  // ---- 日常：时钟 / 速记 / 常用链接 ----
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const [quickMode, setQuickMode] = useState<"todo" | "memo">("todo");
+  const [quickText, setQuickText] = useState("");
+  const [quickSaving, setQuickSaving] = useState(false);
+
+  async function quickSave() {
+    const text = quickText.trim();
+    if (!text) return;
+    setQuickSaving(true);
+    try {
+      if (quickMode === "todo") {
+        await createTodo({ title: text.slice(0, 200) });
+      } else {
+        await createNote({
+          title: text.split("\n")[0].slice(0, 30) || "速记",
+          content: text,
+          tags: ["速记"],
+        });
+      }
+      setQuickText("");
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["todos"] });
+      qc.invalidateQueries({ queryKey: ["notes"] });
+    } finally {
+      setQuickSaving(false);
+    }
+  }
+
+  const [links, setLinks] = useState<{ name: string; url: string }[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("gm_links") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [linkName, setLinkName] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [showLinkForm, setShowLinkForm] = useState(false);
+
+  function saveLinks(next: { name: string; url: string }[]) {
+    setLinks(next);
+    localStorage.setItem("gm_links", JSON.stringify(next));
+  }
+
+  function addLink() {
+    const name = linkName.trim() || linkUrl.trim().replace(/^https?:\/\//, "").split("/")[0];
+    const url = linkUrl.trim();
+    if (!url || !/^https?:\/\//.test(url)) return;
+    saveLinks([...links, { name, url }]);
+    setLinkName("");
+    setLinkUrl("");
+    setShowLinkForm(false);
+  }
+
   return (
     <div>
       <div style={{ marginBottom: 16, display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
@@ -101,6 +166,17 @@ export default function Dashboard() {
         </span>
         <span className="page-subtitle" style={{ marginTop: 0 }}>
           {d?.date ?? ""} · 今日待办、日程、复习与最新笔记一页尽览
+        </span>
+        <span
+          style={{
+            marginLeft: "auto",
+            fontFamily: "ui-monospace, monospace",
+            fontSize: 20,
+            color: "#3b5bdb",
+            fontWeight: 600,
+          }}
+        >
+          {now.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
         </span>
       </div>
 
@@ -118,6 +194,35 @@ export default function Dashboard() {
           <StatCard icon={<DownloadOutlined />} tint={{ bg: "#fff2e6", fg: "#d46b08" }} value={d?.recent_jobs.length ?? 0} label="解析任务（最近）" />
         </Col>
       </Row>
+
+      {/* 速记栏：回车即建待办或速记笔记 */}
+      <Card size="small" className="gm-card" style={{ marginTop: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <Segmented
+            value={quickMode}
+            onChange={(v) => setQuickMode(v as "todo" | "memo")}
+            options={[
+              { value: "todo", label: "记待办" },
+              { value: "memo", label: "存速记" },
+            ]}
+          />
+          <Input
+            placeholder={
+              quickMode === "todo"
+                ? "输入待办事项，回车快速添加…"
+                : "随手记录想法，回车存为速记笔记（自动打 #速记 标签）…"
+            }
+            value={quickText}
+            onChange={(e) => setQuickText(e.target.value)}
+            onPressEnter={quickSave}
+            suffix={
+              <a onClick={quickSave} style={{ whiteSpace: "nowrap" }}>
+                {quickSaving ? "保存中…" : "回车保存"}
+              </a>
+            }
+          />
+        </div>
+      </Card>
 
       {/* 主列 + 侧栏：左侧放需要宽度的工作区，右侧放轻量速览 */}
       <Row gutter={[14, 14]} style={{ marginTop: 4 }} align="top">
@@ -268,6 +373,53 @@ export default function Dashboard() {
                 }))}
               />
             )}
+          </Card>
+
+          <Card
+            title={
+              <span>
+                <LinkOutlined style={{ marginRight: 6 }} />
+                常用链接
+              </span>
+            }
+            size="small"
+            className="gm-card"
+            style={{ marginTop: 14 }}
+            extra={
+              <a onClick={() => setShowLinkForm(!showLinkForm)}>
+                <PlusOutlined /> 添加
+              </a>
+            }
+          >
+            {links.length === 0 && !showLinkForm && (
+              <EmptyHint text="添加常用网站，一键直达" />
+            )}
+            {showLinkForm && (
+              <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+                <Input size="small" placeholder="名称（可留空）" value={linkName} onChange={(e) => setLinkName(e.target.value)} />
+                <Input size="small" placeholder="https://…" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} onPressEnter={addLink} />
+                <Button size="small" type="primary" onClick={addLink}>确定</Button>
+              </div>
+            )}
+            {links.map((l, i) => (
+              <div
+                key={i}
+                style={{ display: "flex", alignItems: "center", padding: "5px 0", borderBottom: "1px solid #f5f5f5" }}
+              >
+                <a href={l.url} target="_blank" rel="noreferrer" style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {l.name}
+                </a>
+                <a
+                  style={{ color: "#cf1322", marginLeft: 8 }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    saveLinks(links.filter((_, idx) => idx !== i));
+                  }}
+                >
+                  <DeleteOutlined />
+                </a>
+              </div>
+            ))}
           </Card>
         </Col>
       </Row>
