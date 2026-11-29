@@ -148,4 +148,38 @@ export interface DashboardData {
   recent_notes: NoteSummary[];
   recent_jobs: ParseJob[];
   note_count: number;
+  reviews_due: {
+    id: string;
+    note_id: string;
+    note_title: string;
+    knowledge_point: string;
+    interval_stage: number;
+    due_date: string;
+    todo_id: string;
+  }[];
+}
+
+export interface SemanticHit {
+  note_id: string;
+  title: string;
+  chunk: string;
+  score: number;
+}
+
+export interface AskResult {
+  answer: string;
+  sources: { note_id: string; title: string; score: number }[];
+}
+
+export interface FlashcardItem {
+  id: string;
+  front: string;
+  back: string;
+  sort_order: number;
+}
+
+export interface MindmapData {
+  title: string;
+  tree: { title: string; key: string; children: { title: string; key: string; children: unknown[] }[] }[];
+  markdown: string;
 }

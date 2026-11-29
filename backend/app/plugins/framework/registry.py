@@ -74,6 +74,17 @@ def _default_plugins() -> list[dict]:
             "config": {"enabled": True, "interval_sec": 5, "max_frames": 80, "phash_threshold": 6},
         },
         {
+            "plugin_id": "ai.embedding",
+            "name": "文本向量（语义检索/RAG）",
+            "plugin_type": "ai",
+            "config": {
+                "base_url": get_settings().llm_base_url,
+                "model": "bge-m3",
+                "chunk_chars": 500,
+                "chunk_overlap": 80,
+            },
+        },
+        {
             "plugin_id": "ai.asr",
             "name": "语音转写（faster-whisper）",
             "plugin_type": "ai",
@@ -88,6 +99,18 @@ def _default_plugins() -> list[dict]:
             "name": "知识点提取",
             "plugin_type": "ai",
             "config": {"max_segment_sec": 600, "retry_times": 1},
+        },
+        {
+            "plugin_id": "ai.flashcards",
+            "name": "闪卡生成",
+            "plugin_type": "ai",
+            "config": {"max_cards": 10},
+        },
+        {
+            "plugin_id": "ai.translate",
+            "name": "笔记翻译",
+            "plugin_type": "ai",
+            "config": {},
         },
     ]
 

@@ -1,4 +1,4 @@
-"""知识库 API：笔记 CRUD + 标签 + 全文检索 + 草稿发布 + Obsidian 导出。"""
+"""知识库 API：笔记 CRUD + 标签 + 检索 + 发布 + Obsidian 导出 + 闪卡/导图/翻译。"""
 
 import io
 import zipfile
@@ -6,15 +6,24 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.api.deps import SessionDep
 from app.models.note import Note, NoteTag, Tag
+from app.models.smart import Flashcard
+from app.plugins.ai.flashcards import FlashcardPlugin
+from app.plugins.ai.translate import TranslatePlugin
+from app.plugins.framework.tracking import track_plugin_call
 from app.schemas.common import OkResp
 from app.schemas.note import NoteCreate, NoteDetailOut, NoteSummary, NoteUpdate, SearchHit
 from app.services import note_service
 
 router = APIRouter(prefix="/notes", tags=["notes"])
+
+
+class TranslateReq(BaseModel):
+    target_lang: str = Field(default="英文", max_length=30)
 
 
 @router.get("", response_model=list[SearchHit] | list[NoteSummary])
@@ -156,3 +165,101 @@ async def export_all_notes(db: SessionDep):
         media_type="application/zip",
         headers={"Content-Disposition": "attachment; filename=geek-matrix-notes.zip"},
     )
+
+
+# ---- 思维导图 / 闪卡 / 翻译 ----
+
+
+@router.get("/{note_id}/mindmap")
+async def note_mindmap(db: SessionDep, note_id: str):
+    """从结构化知识点构建思维导图（antd Tree 数据 + markmap 兼容 Markdown）。"""
+    note = await note_service.get_note(db, note_id)
+    if note is None:
+        raise HTTPException(404, "笔记不存在")
+    kps = sorted(note.knowledge_points, key=lambda k: k.sort_order)
+
+    def _label(kp):  # noqa: ANN001
+        ts = f" [{kp.start_time}s]" if kp.start_time is not None else ""
+        return f"{kp.title}{ts}"
+
+    tree: list[dict] = []
+    markdown_lines = [f"# {note.title}"]
+    for kp in kps:
+        if kp.level != 1:
+            continue
+        node = {"title": _label(kp), "key": kp.id, "children": []}
+        markdown_lines.append(f"- {kp.title}")
+        for child in kps:
+            if child.level == 2 and child.sort_order > kp.sort_order and child.sort_order < kp.sort_order + 10:
+                node["children"].append({"title": _label(child), "key": child.id, "children": []})
+                markdown_lines.append(f"  - {child.title}")
+        tree.append(node)
+
+    return {"title": note.title, "tree": tree, "markdown": "\n".join(markdown_lines)}
+
+
+@router.post("/{note_id}/flashcards")
+async def generate_flashcards(db: SessionDep, note_id: str):
+    """AI 生成闪卡（覆盖旧卡）。"""
+    note = await note_service.get_note(db, note_id)
+    if note is None:
+        raise HTTPException(404, "笔记不存在")
+
+    result = await track_plugin_call(
+        "ai.flashcards",
+        lambda: FlashcardPlugin().invoke({"title": note.title, "content": note.content}),
+    )
+    from sqlalchemy import delete
+
+    await db.execute(delete(Flashcard).where(Flashcard.note_id == note_id))
+    for i, card in enumerate(result.get("cards", [])):
+        db.add(
+            Flashcard(
+                user_id=note.user_id,
+                note_id=note_id,
+                front=card.get("front", ""),
+                back=card.get("back", ""),
+                sort_order=i,
+            )
+        )
+    await db.commit()
+
+    cards = list(
+        (
+            await db.execute(
+                select(Flashcard).where(Flashcard.note_id == note_id).order_by(Flashcard.sort_order)
+            )
+        ).scalars()
+    )
+    return [
+        {"id": c.id, "front": c.front, "back": c.back, "sort_order": c.sort_order}
+        for c in cards
+    ]
+
+
+@router.get("/{note_id}/flashcards")
+async def list_flashcards(db: SessionDep, note_id: str):
+    cards = list(
+        (
+            await db.execute(
+                select(Flashcard).where(Flashcard.note_id == note_id).order_by(Flashcard.sort_order)
+            )
+        ).scalars()
+    )
+    return [
+        {"id": c.id, "front": c.front, "back": c.back, "sort_order": c.sort_order}
+        for c in cards
+    ]
+
+
+@router.post("/{note_id}/translate")
+async def translate_note(db: SessionDep, note_id: str, data: TranslateReq):
+    """AI 翻译笔记（保留 Markdown 结构，返回译文不落库）。"""
+    note = await note_service.get_note(db, note_id)
+    if note is None:
+        raise HTTPException(404, "笔记不存在")
+    result = await track_plugin_call(
+        "ai.translate",
+        lambda: TranslatePlugin().invoke({"text": note.content, "target_lang": data.target_lang}),
+    )
+    return {"translation": result["translation"], "target_lang": data.target_lang}

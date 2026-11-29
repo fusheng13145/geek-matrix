@@ -1,6 +1,6 @@
 import { Card, Col, Empty, List, Row, Statistic, Tag, Timeline, Typography } from "antd";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getDashboard } from "../api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { answerReview, getDashboard } from "../api";
 import type { DashboardData } from "../api/types";
 import type { ParseJob, Todo } from "../api/types";
 
@@ -36,6 +36,11 @@ export default function Dashboard() {
     });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
   }
+
+  const answerMut = useMutation({
+    mutationFn: ({ id, result }: { id: string; result: "pass" | "fail" }) => answerReview(id, result),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["dashboard"] }),
+  });
 
   return (
     <div>
@@ -90,6 +95,38 @@ export default function Dashboard() {
                         {t.due_at ? `截止 ${new Date(t.due_at).toLocaleString("zh-CN")}` : ""}
                       </span>
                     }
+                  />
+                </List.Item>
+              )}
+            />
+          </Card>
+
+          <Card
+            title={`今日复习（${(d?.reviews_due ?? []).length}）`}
+            size="small"
+            style={{ marginTop: 16 }}
+            loading={isLoading}
+            extra={<Tag>艾宾浩斯 1/2/4/7/15 天</Tag>}
+          >
+            {(d?.reviews_due.length ?? 0) === 0 && (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无到期复习" />
+            )}
+            <List
+              dataSource={d?.reviews_due ?? []}
+              renderItem={(r) => (
+                <List.Item
+                  actions={[
+                    <a key="pass" onClick={() => answerMut.mutate({ id: r.id, result: "pass" })}>
+                      记住了
+                    </a>,
+                    <a key="fail" style={{ color: "#cf1322" }} onClick={() => answerMut.mutate({ id: r.id, result: "fail" })}>
+                      忘了
+                    </a>,
+                  ]}
+                >
+                  <List.Item.Meta
+                    title={r.knowledge_point}
+                    description={`来自「${r.note_title}」 · 第 ${r.interval_stage + 1} 轮 · 到期 ${r.due_date}`}
                   />
                 </List.Item>
               )}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Button,
   Card,
@@ -8,31 +8,78 @@ import {
   Input,
   Modal,
   Popconfirm,
+  Segmented,
   Select,
   Space,
+  Spin,
   Tag,
+  Tree,
   Typography,
 } from "antd";
-import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+  DeleteOutlined,
+  DownloadOutlined,
+  EditOutlined,
+  PlusOutlined,
+  QuestionCircleOutlined,
+  SoundOutlined,
+  TranslationOutlined,
+} from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  askKnowledgeBase,
   createNote,
   deleteNote,
   exportAllNotesUrl,
   exportNoteUrl,
+  generateFlashcards,
+  getMindmap,
   getNote,
+  listFlashcards,
   listNotes,
   listTags,
   publishNote,
+  semanticSearch,
+  translateNote,
   updateNote,
   type NoteListParams,
 } from "../api";
-import type { NoteDetail, SearchHit, NoteSummary } from "../api/types";
+import type {
+  AskResult,
+  FlashcardItem,
+  MindmapData,
+  NoteDetail,
+  NoteSummary,
+  SearchHit,
+  SemanticHit,
+} from "../api/types";
 import { MarkdownView } from "../components/MarkdownView";
+
+type TreeNode = { title: ReactNode; key: string; children?: TreeNode[] };
+
+function mapTree(nodes: MindmapData["tree"]): TreeNode[] {
+  return nodes.map((n) => ({
+    title: n.title,
+    key: n.key,
+    children: Array.isArray(n.children) ? mapTree(n.children as MindmapData["tree"]) : undefined,
+  }));
+}
+
+function stripMarkdown(md: string): string {
+  return md
+    .replace(/```[\s\S]*?```/g, " 代码块 ")
+    .replace(/[#>*`\[\]!\-|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 4000);
+}
 
 export default function Knowledge() {
   const qc = useQueryClient();
+  const [searchMode, setSearchMode] = useState<"keyword" | "semantic">("keyword");
   const [q, setQ] = useState("");
+  const [semanticHits, setSemanticHits] = useState<SemanticHit[] | null>(null);
+  const [semanticLoading, setSemanticLoading] = useState(false);
   const [tag, setTag] = useState<string | undefined>();
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -40,17 +87,32 @@ export default function Knowledge() {
   const [createForm] = Form.useForm();
   const [editForm] = Form.useForm();
 
+  // 智能问答
+  const [askOpen, setAskOpen] = useState(false);
+  const [askQuestion, setAskQuestion] = useState("");
+  const [askResult, setAskResult] = useState<AskResult | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  // 闪卡 / 导图 / 朗读 / 翻译
+  const [mindmap, setMindmap] = useState<MindmapData | null>(null);
+  const [cards, setCards] = useState<FlashcardItem[] | null>(null);
+  const [cardsLoading, setCardsLoading] = useState(false);
+  const [flipIdx, setFlipIdx] = useState<number | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [translation, setTranslation] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
+
   const params: NoteListParams = { tag, limit: 50 };
-  if (q) params.q = q;
+  if (q && searchMode === "keyword") params.q = q;
 
   const { data: raw = [], isLoading } = useQuery({
-    queryKey: ["notes", q, tag],
+    queryKey: ["notes", searchMode === "keyword" ? q : "", tag],
     queryFn: () => listNotes(params),
   });
 
   const { data: tags = [] } = useQuery({ queryKey: ["tags"], queryFn: listTags });
 
-  const isSearch = q !== "";
+  const isSearch = q !== "" && searchMode === "keyword";
   const hits = isSearch ? (raw as SearchHit[]) : [];
   const notes = !isSearch ? (raw as NoteSummary[]) : [];
 
@@ -91,9 +153,34 @@ export default function Knowledge() {
     },
   });
 
-  function openDetail(id: string) {
+  async function onSearch(v: string) {
+    if (searchMode === "semantic") {
+      if (!v.trim()) return;
+      setSemanticLoading(true);
+      setSemanticHits(null);
+      try {
+        setSemanticHits(await semanticSearch(v, 10));
+      } finally {
+        setSemanticLoading(false);
+      }
+    } else {
+      setQ(v);
+    }
+  }
+
+  async function openDetail(id: string) {
     setOpenId(id);
     setEditing(false);
+    setFlipIdx(null);
+    setMindmap(null);
+    setCards(null);
+    try {
+      const [mm, fc] = await Promise.all([getMindmap(id), listFlashcards(id)]);
+      setMindmap(mm);
+      setCards(fc);
+    } catch {
+      /* 导图/闪卡加载失败不阻塞笔记展示 */
+    }
   }
 
   function startEdit(d: NoteDetail) {
@@ -101,31 +188,129 @@ export default function Knowledge() {
     setEditing(true);
   }
 
+  async function doAsk() {
+    if (!askQuestion.trim()) return;
+    setAsking(true);
+    setAskResult(null);
+    try {
+      setAskResult(await askKnowledgeBase(askQuestion));
+    } catch (e) {
+      setAskResult({ answer: (e as Error).message, sources: [] });
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  async function genCards() {
+    if (!openId) return;
+    setCardsLoading(true);
+    try {
+      setCards(await generateFlashcards(openId));
+      setFlipIdx(null);
+    } catch (e) {
+      setCards([]);
+    } finally {
+      setCardsLoading(false);
+    }
+  }
+
+  function toggleSpeak(content: string) {
+    if (!("speechSynthesis" in window)) return;
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    const utter = new SpeechSynthesisUtterance(stripMarkdown(content));
+    utter.lang = "zh-CN";
+    utter.rate = 1;
+    utter.onend = () => setSpeaking(false);
+    utter.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(utter);
+    setSpeaking(true);
+  }
+
+  async function doTranslate(d: NoteDetail) {
+    setTranslating(true);
+    try {
+      const r = await translateNote(d.id, "英文");
+      setTranslation(r.translation);
+    } catch (e) {
+      setTranslation((e as Error).message);
+    } finally {
+      setTranslating(false);
+    }
+  }
+
+  async function saveTranslationAsNote() {
+    if (!detail || !translation) return;
+    await createMut.mutateAsync({
+      title: `${detail.title}（英文翻译）`,
+      content: translation,
+      tags: detail.tags,
+    });
+    setTranslation(null);
+  }
+
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
         <Typography.Title level={3} style={{ margin: 0 }}>
           知识库
         </Typography.Title>
+        <Segmented
+          value={searchMode}
+          onChange={(v) => {
+            setSearchMode(v as "keyword" | "semantic");
+            setQ("");
+            setSemanticHits(null);
+          }}
+          options={[
+            { value: "keyword", label: "关键词" },
+            { value: "semantic", label: "语义" },
+          ]}
+        />
         <Input.Search
-          placeholder="全文检索：关键词可溯源到笔记内容"
+          placeholder={searchMode === "semantic" ? "语义检索：按含义查找相关笔记" : "全文检索：关键词可溯源到笔记内容"}
           style={{ width: 380 }}
           allowClear
           enterButton
-          onSearch={(v) => setQ(v)}
+          loading={semanticLoading}
+          onSearch={onSearch}
         />
         <Select allowClear placeholder="按标签筛选" style={{ width: 160 }} value={tag} onChange={setTag}
           options={tags.map((t) => ({ value: t.name, label: `${t.name} (${t.count})` }))} />
+        <Button icon={<QuestionCircleOutlined />} onClick={() => setAskOpen(true)}>
+          AI 问答
+        </Button>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
           新建笔记
         </Button>
-        <Button icon={<DownloadOutlined />} href={exportAllNotesUrl()} disabled={notes.length === 0 && hits.length === 0}>
-          导出全部（Obsidian）
+        <Button icon={<DownloadOutlined />} href={exportAllNotesUrl()}>
+          导出全部
         </Button>
       </div>
 
-      <Card loading={isLoading} size="small">
-        {isSearch ? (
+      <Card loading={isLoading && searchMode === "keyword"} size="small">
+        {searchMode === "semantic" ? (
+          semanticHits === null ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="输入问题或主题，按含义检索全部笔记" />
+          ) : semanticHits.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有找到语义相关的内容" />
+          ) : (
+            semanticHits.map((h, i) => (
+              <div key={`${h.note_id}-${i}`} style={{ padding: "10px 4px", borderBottom: "1px solid #f0f0f0" }}>
+                <a onClick={() => openDetail(h.note_id)} style={{ fontWeight: 600 }}>
+                  {h.title}
+                </a>
+                <Tag style={{ marginLeft: 8 }} color="blue">
+                  相关度 {Math.round(h.score * 100)}%
+                </Tag>
+                <div style={{ fontSize: 13, color: "#555", marginTop: 4 }}>{h.chunk.slice(0, 200)}</div>
+              </div>
+            ))
+          )
+        ) : isSearch ? (
           hits.length === 0 ? (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未检索到相关内容" />
           ) : (
@@ -145,7 +330,7 @@ export default function Knowledge() {
             ))
           )
         ) : notes.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="知识库还没有笔记，导入视频或新建笔记开始沉淀知识" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="知识库还没有笔记，导入视频/文档或新建笔记开始沉淀知识" />
         ) : (
           notes.map((n) => (
             <div key={n.id} style={{ display: "flex", alignItems: "center", padding: "10px 4px", borderBottom: "1px solid #f0f0f0" }}>
@@ -166,15 +351,67 @@ export default function Knowledge() {
         )}
       </Card>
 
+      {/* AI 问答抽屉 */}
+      <Drawer
+        title="AI 知识问答（跨笔记 RAG）"
+        width={640}
+        open={askOpen}
+        onClose={() => setAskOpen(false)}
+        destroyOnClose
+      >
+        <Input.Search
+          placeholder="向知识库提问，例如：我收藏过哪些关于学习方法的内容？"
+          enterButton="提问"
+          value={askQuestion}
+          onChange={(e) => setAskQuestion(e.target.value)}
+          onSearch={doAsk}
+          loading={asking}
+        />
+        {asking && (
+          <div style={{ textAlign: "center", marginTop: 24 }}>
+            <Spin tip="正在检索笔记并组织答案…" />
+          </div>
+        )}
+        {askResult && !asking && (
+          <div style={{ marginTop: 16 }}>
+            <MarkdownView content={askResult.answer} />
+            {askResult.sources.length > 0 && (
+              <Card title="参考来源" size="small" style={{ marginTop: 16 }}>
+                {askResult.sources.map((s, i) => (
+                  <div key={i} style={{ padding: "4px 0" }}>
+                    <a onClick={() => { setAskOpen(false); openDetail(s.note_id); }}>{s.title}</a>
+                    <Tag style={{ marginLeft: 8 }} color="blue">{Math.round(s.score * 100)}%</Tag>
+                  </div>
+                ))}
+              </Card>
+            )}
+          </div>
+        )}
+      </Drawer>
+
       {/* 笔记详情抽屉 */}
       <Drawer
         title={detail?.title ?? "笔记"}
-        width={720}
+        width={760}
         open={!!openId}
         onClose={() => setOpenId(null)}
         extra={
           detail && (
-            <Space>
+            <Space wrap>
+              <Button
+                icon={<SoundOutlined />}
+                onClick={() => toggleSpeak(detail.content)}
+                type={speaking ? "primary" : "default"}
+              >
+                {speaking ? "停止朗读" : "朗读"}
+              </Button>
+              <Button
+                icon={<TranslationOutlined />}
+                onClick={() => doTranslate(detail)}
+                loading={translating}
+              >
+                翻译
+              </Button>
               <Button icon={<DownloadOutlined />} href={exportNoteUrl(detail.id)}>
                 导出
               </Button>
@@ -244,9 +481,82 @@ export default function Knowledge() {
                 ))}
               </Card>
             )}
+
+            {/* 思维导图 */}
+            {mindmap && mindmap.tree.length > 0 && (
+              <Card
+                title="思维导图"
+                size="small"
+                style={{ marginTop: 16 }}
+                extra={
+                  <a
+                    href={`data:text/markdown;charset=utf-8,${encodeURIComponent(mindmap.markdown)}`}
+                    download={`${detail.title}-mindmap.md`}
+                  >
+                    导出 markmap
+                  </a>
+                }
+              >
+                <Tree treeData={mapTree(mindmap.tree)} defaultExpandAll selectable={false} />
+              </Card>
+            )}
+
+            {/* 闪卡 */}
+            <Card
+              title="闪卡（点击翻面）"
+              size="small"
+              style={{ marginTop: 16 }}
+              extra={
+                <Button size="small" onClick={genCards} loading={cardsLoading}>
+                  AI 生成
+                </Button>
+              }
+            >
+              {cards === null ? (
+                <Typography.Text type="secondary">点击「AI 生成」创建复习闪卡</Typography.Text>
+              ) : cards.length === 0 ? (
+                <Typography.Text type="secondary">暂无闪卡</Typography.Text>
+              ) : (
+                cards.map((c, i) => (
+                  <div
+                    key={c.id}
+                    onClick={() => setFlipIdx(flipIdx === i ? null : i)}
+                    style={{
+                      padding: "8px 12px",
+                      margin: "6px 0",
+                      borderRadius: 8,
+                      background: flipIdx === i ? "#e6ebff" : "#fafafa",
+                      cursor: "pointer",
+                      border: "1px solid #f0f0f0",
+                    }}
+                  >
+                    <b>{flipIdx === i ? "答：" : "问："}</b>
+                    {flipIdx === i ? c.back : c.front}
+                  </div>
+                ))
+              )}
+            </Card>
           </>
         )}
       </Drawer>
+
+      {/* 翻译结果 */}
+      <Modal
+        title="英文翻译"
+        open={translation !== null}
+        onCancel={() => setTranslation(null)}
+        width={720}
+        footer={
+          <Space>
+            <Button onClick={() => setTranslation(null)}>关闭</Button>
+            <Button type="primary" onClick={saveTranslationAsNote} loading={createMut.isPending}>
+              另存为新笔记
+            </Button>
+          </Space>
+        }
+      >
+        <MarkdownView content={translation ?? ""} />
+      </Modal>
 
       {/* 新建笔记 */}
       <Modal

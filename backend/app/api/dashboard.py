@@ -46,6 +46,11 @@ async def dashboard(db: SessionDep):
     recent_notes = await note_service.list_notes(db, limit=5)
     recent_jobs = await parse_service.list_parse_jobs(db, limit=5)
 
+    # 今日到期复习项（含自动生成 review 待办）
+    from app.services import review as review_service
+
+    reviews_due = await review_service.due_reviews(db, now.date())
+
     return {
         "date": now.date().isoformat(),
         "todos_today": [TodoOut.model_validate(t) for t in todos],
@@ -53,4 +58,5 @@ async def dashboard(db: SessionDep):
         "recent_notes": [NoteSummary.from_note(n) for n in recent_notes],
         "recent_jobs": [ParseJobOut.model_validate(j) for j in recent_jobs],
         "note_count": await note_service.count_notes(db),
+        "reviews_due": reviews_due,
     }

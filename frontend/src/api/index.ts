@@ -78,6 +78,38 @@ export const listTags = () => request<{ name: string; count: number }[]>("/notes
 export const exportNoteUrl = (id: string) => `${BASE}/notes/${id}/export`;
 export const exportAllNotesUrl = () => `${BASE}/notes/export/all`;
 
+// ---------- 智能检索 / RAG / 复习 / 闪卡 / 导图 / 翻译 ----------
+export const semanticSearch = (q: string, k = 8) =>
+  request<import("./types").SemanticHit[]>(`/search/semantic?q=${encodeURIComponent(q)}&k=${k}`);
+export const askKnowledgeBase = (question: string) =>
+  request<import("./types").AskResult>("/search/ask", json({ question }));
+export const reindexVectors = () => request<{ indexed: number; failed: number; total: number }>("/search/reindex", { method: "POST" });
+export const dueReviews = () =>
+  request<
+    {
+      id: string;
+      note_id: string;
+      note_title: string;
+      knowledge_point: string;
+      interval_stage: number;
+      due_date: string;
+      todo_id: string;
+    }[]
+  >("/reviews/due");
+export const answerReview = (id: string, result: "pass" | "fail") =>
+  request<{ id: string; interval_stage: number; due_date: string; status: string }>(
+    `/reviews/${id}/answer`,
+    json({ result }),
+  );
+export const generateFlashcards = (noteId: string) =>
+  request<import("./types").FlashcardItem[]>(`/notes/${noteId}/flashcards`, { method: "POST" });
+export const listFlashcards = (noteId: string) =>
+  request<import("./types").FlashcardItem[]>(`/notes/${noteId}/flashcards`);
+export const getMindmap = (noteId: string) =>
+  request<import("./types").MindmapData>(`/notes/${noteId}/mindmap`);
+export const translateNote = (noteId: string, targetLang: string) =>
+  request<{ translation: string; target_lang: string }>(`/notes/${noteId}/translate`, json({ target_lang: targetLang }));
+
 // ---------- 视频解析 ----------
 export const uploadVideo = (file: File) => {
   const form = new FormData();

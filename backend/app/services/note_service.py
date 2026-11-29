@@ -1,5 +1,6 @@
-"""笔记服务：CRUD、标签管理（含自动对齐）、全文检索、草稿发布。"""
+"""笔记服务：CRUD、标签管理（含自动对齐）、全文检索、向量索引、草稿发布、复习联动。"""
 
+import logging
 import re
 
 from sqlalchemy import delete, func, or_, select
@@ -8,7 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import DEFAULT_USER_ID
 from app.models.note import Note, NoteTag, Tag
 from app.schemas.note import NoteCreate, NoteUpdate, SearchHit, NoteSummary
-from app.services import fts
+from app.services import embedding as embedding_service
+from app.services import fts, review as review_service
+
+logger = logging.getLogger(__name__)
 
 
 def _norm_tag(name: str) -> str:
@@ -78,6 +82,8 @@ async def create_note(session: AsyncSession, data: NoteCreate, **source_fields) 
     await session.flush()
     tags = await _sync_tags(session, note, data.tags)
     await fts.index_note(session, note.id, note.title, [t.name for t in tags], note.content)
+    # 向量索引（失败不影响入库）
+    await embedding_service.index_note(session, note.id, note.title, note.content)
     await session.commit()
     return await _reload_note(session, note.id)
 
@@ -100,6 +106,7 @@ async def update_note(session: AsyncSession, note: Note, data: NoteUpdate) -> No
         )
         tag_names = [r[0] for r in rows.all()]
     await fts.index_note(session, note.id, note.title, tag_names, note.content)
+    await embedding_service.index_note(session, note.id, note.title, note.content)
     await session.commit()
     return await _reload_note(session, note.id)
 
@@ -171,5 +178,8 @@ async def count_notes(session: AsyncSession, status: str | None = None) -> int:
 
 async def publish_note(session: AsyncSession, note: Note) -> Note:
     note.status = "published"
+    await session.flush()
+    # 复习联动：为一级知识点建立艾宾浩斯复习计划
+    await review_service.ensure_for_note(session, note)
     await session.commit()
-    return note
+    return await _reload_note(session, note.id)
