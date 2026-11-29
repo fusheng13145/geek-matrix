@@ -79,7 +79,8 @@ async def test_tag_alignment(sync_engine):
 def test_import_dedupe_and_routing(client):
     # 不支持的链接
     resp = client.post("/api/parse/import", json={"url": "https://example.com/video/1"})
-    assert resp.status_code == 400
+    # 阶段三后普通网页会被 webclip 插件接管 → 不再 400
+    assert resp.status_code == 200
 
     # 抖音链接导入成功（worker 不会真的下载——测试只验证任务创建）
     resp = client.post(
@@ -87,7 +88,9 @@ def test_import_dedupe_and_routing(client):
         json={"url": "看看这个 https://v.douyin.com/iRNBhoXx/ 很不错"},
     )
     assert resp.status_code == 200
-    job = resp.json()
+    body = resp.json()
+    assert body["message"] == ""  # 单链接导入无额外提示
+    job = body["jobs"][0]
     assert job["source_type"] == "douyin"
     assert job["source_url"] == "https://v.douyin.com/iRNBhoXx/"
     assert job["status"] == "PENDING"
@@ -96,8 +99,9 @@ def test_import_dedupe_and_routing(client):
     # 重复导入 → 返回已有任务
     resp2 = client.post("/api/parse/import", json={"url": "https://v.douyin.com/iRNBhoXx/"})
     assert resp2.status_code == 200
-    assert resp2.json()["id"] == job["id"]
-    assert resp2.json()["duplicate"] is True
+    assert resp2.json()["jobs"][0]["id"] == job["id"]
+    assert resp2.json()["jobs"][0]["duplicate"] is True
+    assert "已有导入记录" in resp2.json()["message"]
 
 
 def test_upload_hash_dedupe(client):

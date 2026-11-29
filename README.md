@@ -13,8 +13,10 @@
 | 数据库 | SQLite（WAL，FTS5 + jieba 中文全文检索）→ 后期可迁移 PostgreSQL |
 | 大模型 | 本地 Qwen（Ollama OpenAI 兼容接口，可换 vLLM / LM Studio / 云端 API） |
 | 语音转写 | faster-whisper（模型尺寸可配） |
+| OCR | RapidOCR（关键帧抽取 + 感知哈希画面去重 + 时间轴合并，融合进 AI 提示词） |
+| 内容源 | 本地文件（视频/音频/PDF/TXT/MD）、抖音、B站（yt-dlp）、网页剪藏（trafilatura）、RSS |
 | 前端 | Vite + React + TypeScript + Ant Design 5 + TanStack Query |
-| LLM 插件 | 知识点提取插件（Pydantic 结构化输出 + 长视频分段合并） |
+| LLM 插件 | 知识点提取插件（Pydantic 结构化输出 + 长视频分段/长文档切块合并） |
 
 ## 目录结构
 
@@ -92,8 +94,8 @@ pipeline 单元测试（长视频分段、LLM 输出校验、Markdown 模板，L
 
 ## 路线图
 
-- **阶段二**：抖音导入插件（yt-dlp）、OCR + 多模态融合、时间戳跳转回看、导入去重
-- **阶段三**：插件管理后台、B站/网页剪藏/RSS 内容源、音频/PDF 直接导入、Obsidian 导出
+- **阶段二（已完成）**：抖音导入插件（yt-dlp）、OCR + 多模态融合、时间戳跳转回看、导入去重
+- **阶段三（已完成）**：插件调用统计、B站/网页剪藏/RSS 内容源、PDF/纯文本导入、Obsidian 导出、标签自动对齐
 - **阶段四**：向量语义检索、跨笔记 RAG 问答、艾宾浩斯复习联动（1/2/4/7/15 天）、闪卡、思维导图、朗读、翻译
 - **阶段五**：多用户认证、浏览器扩展、小红书/播客/公众号、WebDAV 同步、知识图谱、日历同步、PostgreSQL/MinIO
 

@@ -1,6 +1,11 @@
-"""知识库 API：笔记 CRUD + 标签 + 全文检索 + 草稿发布。"""
+"""知识库 API：笔记 CRUD + 标签 + 全文检索 + 草稿发布 + Obsidian 导出。"""
 
-from fastapi import APIRouter, HTTPException
+import io
+import zipfile
+from urllib.parse import quote
+
+from fastapi import APIRouter, HTTPException, Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 
 from app.api.deps import SessionDep
@@ -81,3 +86,73 @@ async def delete_note(db: SessionDep, note_id: str):
         raise HTTPException(404, "笔记不存在")
     await note_service.delete_note(db, note)
     return OkResp()
+
+
+# ---- Obsidian 导出 ----
+
+
+def _obsidian_markdown(note: Note) -> str:
+    """Obsidian 兼容格式：YAML frontmatter + 正文。"""
+    created = note.created_at.strftime("%Y-%m-%d %H:%M") if note.created_at else ""
+    fm = [
+        "---",
+        f"title: {note.title}",
+        f"created: {created}",
+        f"status: {note.status}",
+        f"source_type: {note.source_type or 'manual'}",
+    ]
+    if note.source_url:
+        fm.append(f"source: {note.source_url}")
+    if note.tags:
+        fm.append("tags:")
+        fm.extend(f"  - {t.name}" for t in note.tags)
+    fm.append("---")
+    return "\n".join(fm) + "\n\n" + (note.content or "")
+
+
+def _safe_filename(name: str) -> str:
+    import re as _re
+
+    cleaned = _re.sub(r'[\\/:*?"<>|]', "_", name).strip()
+    return (cleaned or "untitled")[:80]
+
+
+@router.get("/{note_id}/export")
+async def export_note(db: SessionDep, note_id: str):
+    """导出单篇笔记为 Obsidian 兼容 Markdown。"""
+    note = await note_service.get_note(db, note_id)
+    if note is None:
+        raise HTTPException(404, "笔记不存在")
+    content = _obsidian_markdown(note)
+    filename = quote(f"{_safe_filename(note.title)}.md")
+    return Response(
+        content=content.encode("utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
+    )
+
+
+@router.get("/export/all")
+async def export_all_notes(db: SessionDep):
+    """全库导出：所有笔记打包为 zip（每篇一个 Obsidian Markdown 文件）。"""
+    notes = (await db.execute(select(Note).order_by(Note.created_at))).scalars().all()
+    if not notes:
+        raise HTTPException(404, "知识库为空，没有可导出的笔记")
+
+    buffer = io.BytesIO()
+    used: set[str] = set()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        for note in notes:
+            name = _safe_filename(note.title)
+            base, i = name, 2
+            while f"{name}.md" in used:  # 重名去重
+                name = f"{base} ({i})"
+                i += 1
+            used.add(f"{name}.md")
+            zf.writestr(f"{name}.md", _obsidian_markdown(note))
+    buffer.seek(0)
+    return StreamingResponse(
+        buffer,
+        media_type="application/zip",
+        headers={"Content-Disposition": "attachment; filename=geek-matrix-notes.zip"},
+    )

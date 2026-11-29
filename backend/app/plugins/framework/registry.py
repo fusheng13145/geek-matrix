@@ -33,7 +33,7 @@ def _default_plugins() -> list[dict]:
     return [
         {
             "plugin_id": "source.local_video",
-            "name": "本地视频/音频导入",
+            "name": "本地文件导入（视频/音频/文档）",
             "plugin_type": "source",
             "config": {"max_upload_mb": get_settings().max_upload_mb},
         },
@@ -42,6 +42,24 @@ def _default_plugins() -> list[dict]:
             "name": "抖音视频导入（yt-dlp）",
             "plugin_type": "source",
             "config": {"max_filesize_mb": 500, "cookies_file": ""},
+        },
+        {
+            "plugin_id": "source.bilibili",
+            "name": "B站视频导入（yt-dlp）",
+            "plugin_type": "source",
+            "config": {"max_filesize_mb": 500, "cookies_file": ""},
+        },
+        {
+            "plugin_id": "source.webclip",
+            "name": "网页剪藏",
+            "plugin_type": "source",
+            "config": {},
+        },
+        {
+            "plugin_id": "source.rss",
+            "name": "RSS 订阅",
+            "plugin_type": "source",
+            "config": {"max_entries": 10},
         },
         {
             "plugin_id": "ai.llm",

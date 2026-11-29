@@ -16,12 +16,13 @@ from app.models.todo import Todo
 from app.models.event import Event
 from app.models.job import ParseJob
 from app.plugins.framework.registry import registry
-from app.plugins.sources.local_video import AUDIO_EXTS, VIDEO_EXTS
+from app.plugins.sources.local_video import AUDIO_EXTS, DOC_EXTS, VIDEO_EXTS
 from app.schemas.common import OkResp
 from app.schemas.event import EventOut
 from app.schemas.parse import (
     ActionToEventReq,
     ActionToTodoReq,
+    ImportResp,
     ImportUrlReq,
     ParseJobDetailOut,
     ParseJobOut,
@@ -30,6 +31,8 @@ from app.schemas.todo import TodoOut
 from app.services import parse_service
 
 router = APIRouter(prefix="/parse", tags=["parse"])
+
+MAX_IMPORT_TEXT = 30 * 1024 * 1024  # 文档导入上限（MB 换算前先算字节）
 
 
 def _sha256(file_path: Path) -> str:
@@ -46,8 +49,11 @@ async def upload_video(db: SessionDep, file: UploadFile):
     settings = get_settings()
     original = Path(file.filename or "video.mp4")
     ext = original.suffix.lower()
-    if ext not in VIDEO_EXTS | AUDIO_EXTS:
-        raise HTTPException(400, f"不支持的文件格式：{ext}（支持视频 {sorted(VIDEO_EXTS)}，音频 {sorted(AUDIO_EXTS)}）")
+    if ext not in VIDEO_EXTS | AUDIO_EXTS | DOC_EXTS:
+        raise HTTPException(
+            400,
+            f"不支持的文件格式：{ext}（支持视频 {sorted(VIDEO_EXTS)}，音频 {sorted(AUDIO_EXTS)}，文档 {sorted(DOC_EXTS)}）",
+        )
 
     upload_dir = settings.storage_dir / "cache" / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
@@ -88,23 +94,55 @@ async def upload_video(db: SessionDep, file: UploadFile):
     return ParseJobOut.model_validate(parse_job)
 
 
-@router.post("/import", response_model=ParseJobOut)
+@router.post("/import", response_model=ImportResp)
 async def import_url(db: SessionDep, data: ImportUrlReq):
-    """链接导入：分享口令 / 短链 / 完整链接（由内容源插件路由）。"""
-    plugin = registry.route_source(data.url)
-    if plugin is None:
-        raise HTTPException(400, "暂不支持该链接：未匹配到内容源插件（当前支持抖音链接）")
+    """链接导入：视频链接（抖音/B站）、网页剪藏、RSS 订阅（批量导入最新文章）。
 
-    existing = await parse_service.find_by_url(db, plugin.extract_url(data.url) or data.url)
+    force_source 可强制指定内容源（如 feed 地址不含关键词时 force_source=rss）。
+    """
+    cleaned_url = data.url.strip()
+    plugin = None
+    if data.force_source:
+        plugin = registry.instance(f"source.{data.force_source}") or registry.instance(data.force_source)
+        if plugin is None or not registry.is_enabled(getattr(plugin, "plugin_id", "")):
+            raise HTTPException(400, f"未找到可用的内容源插件：{data.force_source}")
+    else:
+        plugin = registry.route_source(cleaned_url)
+    if plugin is None:
+        raise HTTPException(400, "暂不支持该链接：未匹配到内容源插件（支持抖音/B站链接、普通网页、RSS 订阅）")
+
+    # RSS 订阅：批量导入最新文章（走网页剪藏链路）
+    if hasattr(plugin, "list_entries"):
+        entries = await plugin.list_entries(cleaned_url)
+        if not entries:
+            raise HTTPException(404, "订阅源中没有可导入的文章")
+        jobs: list[ParseJobOut] = []
+        skipped = 0
+        for entry in entries:
+            existing = await parse_service.find_by_url(db, entry["url"])
+            if existing is not None:
+                skipped += 1
+                continue
+            job = await parse_service.create_url_job(db, entry["url"], "webclip")
+            jobs.append(ParseJobOut.model_validate(job))
+        if not jobs:
+            return ImportResp(jobs=[], message="订阅文章均已导入过")
+        return ImportResp(
+            jobs=jobs,
+            message=f"已导入 {len(jobs)} 篇文章" + (f"，跳过 {skipped} 篇已导入" if skipped else ""),
+        )
+
+    # 单链接导入
+    extracted = plugin.extract_url(cleaned_url) if hasattr(plugin, "extract_url") else cleaned_url
+    target_url = extracted or cleaned_url
+    existing = await parse_service.find_by_url(db, target_url)
     if existing is not None:
         out = ParseJobOut.model_validate(existing)
         out.duplicate = True
-        return out
+        return ImportResp(jobs=[out], message="该链接已有导入记录，返回原有任务")
 
-    parse_job = await parse_service.create_url_job(
-        db, plugin.extract_url(data.url) or data.url, plugin.plugin_id
-    )
-    return ParseJobOut.model_validate(parse_job)
+    parse_job = await parse_service.create_url_job(db, target_url, plugin.plugin_id)
+    return ImportResp(jobs=[ParseJobOut.model_validate(parse_job)], message="")
 
 
 @router.get("/jobs/{job_id}/media")

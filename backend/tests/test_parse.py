@@ -51,8 +51,8 @@ def test_upload_creates_job(client):
     # 上传的临时文件确实落盘
     assert get_settings().storage_dir.exists()
 
-    # 非法格式拒绝
-    resp = client.post("/api/parse/upload", files={"file": ("a.txt", b"x", "text/plain")})
+    # 非法格式拒绝（.txt 在阶段三后为合法文档格式，用真正不支持的扩展名）
+    resp = client.post("/api/parse/upload", files={"file": ("a.docx", b"x", "application/vnd.ms-word")})
     assert resp.status_code == 400
 
 

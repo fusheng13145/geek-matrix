@@ -13,11 +13,13 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createNote,
   deleteNote,
+  exportAllNotesUrl,
+  exportNoteUrl,
   getNote,
   listNotes,
   listTags,
@@ -117,6 +119,9 @@ export default function Knowledge() {
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
           新建笔记
         </Button>
+        <Button icon={<DownloadOutlined />} href={exportAllNotesUrl()} disabled={notes.length === 0 && hits.length === 0}>
+          导出全部（Obsidian）
+        </Button>
       </div>
 
       <Card loading={isLoading} size="small">
@@ -170,6 +175,9 @@ export default function Knowledge() {
         extra={
           detail && (
             <Space>
+              <Button icon={<DownloadOutlined />} href={exportNoteUrl(detail.id)}>
+                导出
+              </Button>
               {detail.status === "draft" && (
                 <Button type="primary" onClick={() => publishMut.mutate(detail.id)}>
                   确认入库

@@ -95,6 +95,7 @@ export interface ParseJobDetail extends ParseJob {
   duration_sec: number;
   full_text: string;
   ocr_text: string;
+  content_type: string;
   summary: string;
   knowledge_points: KPNode[];
   concepts: { term: string; definition?: string }[];
@@ -112,6 +113,23 @@ export interface PluginConfig {
   plugin_type: string;
   enabled: boolean;
   config: Record<string, unknown>;
+}
+
+export interface PluginStats {
+  plugin_id: string;
+  calls: number;
+  success_rate: number;
+  avg_ms: number;
+  last_error: string;
+  last_called_at: string | null;
+}
+
+export interface InvocationLog {
+  plugin_id: string;
+  success: boolean;
+  duration_ms: number;
+  error: string;
+  created_at: string | null;
 }
 
 export interface SystemStatus {

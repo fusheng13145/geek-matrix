@@ -3,12 +3,6 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
-class ImportUrlReq(BaseModel):
-    """链接导入请求：抖音分享口令 / 短链 / 完整链接均可。"""
-
-    url: str = Field(min_length=4, max_length=2000)
-
-
 class ParseJobOut(BaseModel):
     id: str
     source_type: str
@@ -34,10 +28,26 @@ class ActionItemOut(BaseModel):
     converted_event_id: str | None = None
 
 
+class ImportUrlReq(BaseModel):
+    """链接导入请求：抖音/B站分享口令、网页链接、RSS 订阅均可。"""
+
+    url: str = Field(min_length=4, max_length=2000)
+    # 强制指定内容源（如 source.rss / source.webclip），用于启发式匹配失败的地址
+    force_source: str | None = None
+
+
+class ImportResp(BaseModel):
+    """导入结果：单个任务（视频/网页）或批量任务（RSS）。"""
+
+    jobs: list[ParseJobOut]
+    message: str = ""
+
+
 class ParseJobDetailOut(ParseJobOut):
     duration_sec: int = 0
     full_text: str = ""
     ocr_text: str = ""
+    content_type: str = ""
     summary: str = ""
     knowledge_points: list[dict] = []
     concepts: list[dict] = []

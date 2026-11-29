@@ -2,6 +2,7 @@
 
 import logging
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,23 +16,41 @@ from app.services import fts
 
 logger = logging.getLogger(__name__)
 
-SOURCE_LABELS = {"local_video": "本地文件", "douyin": "抖音", "bilibili": "B站"}
+SOURCE_LABELS = {
+    "local_video": "本地文件",
+    "douyin": "抖音",
+    "bilibili": "B站",
+    "webclip": "网页剪藏",
+    "rss": "RSS 文章",
+}
 
 
 def _fmt_duration(sec: int) -> str:
     return f"{sec // 60:02d}:{sec % 60:02d}"
 
 
+def _ts_bracket(start: Any, end: Any) -> str:
+    """时间戳片段；纯文本知识点（无时间）返回空串。"""
+    if start is None and end is None:
+        return ""
+    return f" [{format_ts(start)} - {format_ts(end)}]"
+
+
 def build_markdown(meta: dict, analysis: dict) -> str:
     title = meta.get("title") or "未命名视频"
     source_label = SOURCE_LABELS.get(meta.get("source_type", ""), meta.get("source_type", "未知来源"))
-    author = meta.get("author") or "未知"
-    duration = _fmt_duration(int(meta.get("duration_sec") or 0))
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    # 来源行：按内容类型组装（文档无时长/作者）
+    source_parts = [f"来源：{source_label}"]
+    if meta.get("author"):
+        source_parts.append(f"作者：{meta['author']}")
+    if int(meta.get("duration_sec") or 0) > 0:
+        source_parts.append(f"时长：{_fmt_duration(int(meta['duration_sec']))}")
 
     lines: list[str] = [
         f"# {title}",
-        f"> 来源：{source_label} | 作者：{author} | 时长：{duration}",
+        f"> {' | '.join(source_parts)}",
         f"> 解析时间：{now}",
         "",
         "## 核心摘要",
@@ -43,12 +62,11 @@ def build_markdown(meta: dict, analysis: dict) -> str:
     lines.append("## 知识点梳理")
     if kps:
         for i, kp in enumerate(kps, 1):
-            ts = f" [{format_ts(kp.get('start'))} - {format_ts(kp.get('end'))}]"
-            lines.append(f"### {i}. {kp.get('title', '')}{ts}")
+            lines.append(f"### {i}. {kp.get('title', '')}{_ts_bracket(kp.get('start'), kp.get('end'))}")
             if kp.get("content"):
                 lines.append(kp["content"])
             for child in kp.get("children", []):
-                cts = f" [{format_ts(child.get('start'))} - {format_ts(child.get('end'))}]"
+                cts = _ts_bracket(child.get("start"), child.get("end"))
                 lines.append(f"- **{child.get('title', '')}**{cts}：{child.get('content', '')}")
             lines.append("")
     else:

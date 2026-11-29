@@ -166,6 +166,7 @@ async def get_job_detail(session: AsyncSession, parse_job: ParseJob) -> ParseJob
         duration_sec=int((load_json(parse_job.meta_json, {}) or {}).get("duration_sec") or 0),
         full_text=parse_job.full_text,
         ocr_text=parse_job.ocr_text,
+        content_type=(load_json(parse_job.meta_json, {}) or {}).get("content_type", ""),
         summary=analysis.get("summary", ""),
         knowledge_points=analysis.get("knowledge_points", []),
         concepts=analysis.get("concepts", []),

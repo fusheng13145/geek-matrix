@@ -74,6 +74,9 @@ export const publishNote = (id: string) =>
   request<import("./types").NoteDetail>(`/notes/${id}/publish`, { method: "POST" });
 export const deleteNote = (id: string) => request<{ ok: boolean }>(`/notes/${id}`, { method: "DELETE" });
 export const listTags = () => request<{ name: string; count: number }[]>("/notes/tags");
+/** Obsidian 导出（浏览器直接下载） */
+export const exportNoteUrl = (id: string) => `${BASE}/notes/${id}/export`;
+export const exportAllNotesUrl = () => `${BASE}/notes/export/all`;
 
 // ---------- 视频解析 ----------
 export const uploadVideo = (file: File) => {
@@ -81,8 +84,12 @@ export const uploadVideo = (file: File) => {
   form.append("file", file);
   return request<import("./types").ParseJob>("/parse/upload", { method: "POST", body: form });
 };
-export const importUrl = (url: string) =>
-  request<import("./types").ParseJob>("/parse/import", json({ url }));
+export interface ImportResult {
+  jobs: import("./types").ParseJob[];
+  message: string;
+}
+export const importUrl = (url: string, forceSource?: string) =>
+  request<ImportResult>("/parse/import", json({ url, force_source: forceSource ?? null }));
 /** 原始视频地址（支持 Range，供播放器拖动回看） */
 export const jobMediaUrl = (jobId: string) => `${BASE}/parse/jobs/${jobId}/media`;
 export const listJobs = (limit = 30) => request<import("./types").ParseJob[]>(`/parse/jobs?limit=${limit}`);
@@ -105,6 +112,9 @@ export const updateSettings = (
   body: { enabled?: boolean; config?: Record<string, unknown> },
 ) => request<import("./types").PluginConfig>(`/settings/${pluginId}`, { method: "PUT", body: JSON.stringify(body) });
 export const getSystemStatus = () => request<import("./types").SystemStatus>("/settings/system");
+export const pluginStats = () => request<import("./types").PluginStats[]>("/settings/stats");
+export const pluginInvocations = (limit = 50) =>
+  request<import("./types").InvocationLog[]>(`/settings/invocations?limit=${limit}`);
 
 // ---------- 工具 ----------
 function toQuery(params: object): string {

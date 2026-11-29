@@ -1,10 +1,11 @@
-"""知识点提取 AI 插件：转写文本 → 结构化知识（摘要/知识点/概念/金句/行动点/标签）。
+"""知识点提取 AI 插件：转写文本 / 文档正文 → 结构化知识。
 
 - 结构化输出经 Pydantic 校验，解析失败自动重试一次
-- 超长视频按 max_segment_sec 语义窗口分段解析，最后整体合并
+- 超长视频按 max_segment_sec 时间窗分段解析；长文档按段落切块，最后整体合并
 """
 
 import logging
+import re
 from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
@@ -56,7 +57,7 @@ class Analysis(BaseModel):
     tags: list[str] = []
 
 
-SYSTEM_PROMPT = """你是一名严谨的知识整理专家，擅长把视频转写稿提炼成结构化学习笔记。
+SYSTEM_PROMPT = """你是一名严谨的知识整理专家，擅长把视频转写稿或文档正文提炼成结构化学习笔记。
 要求：
 1. 提炼干货，去除口语冗余；修正明显的口误、同音字错误；专业术语使用标准写法。
 2. 每个知识点必须绑定对应的视频时间段（秒为单位的整数）。
@@ -65,7 +66,7 @@ SYSTEM_PROMPT = """你是一名严谨的知识整理专家，擅长把视频转�
 
 输出 JSON 结构：
 {
-  "summary": "3-5 句话概括视频核心内容与价值",
+  "summary": "3-5 句话概括内容核心与价值（措辞与输入类型一致：视频输入说『视频』，文档输入说『文章/文档』）",
   "knowledge_points": [
     {"title": "一级知识点标题", "content": "细节说明，含关键结论与推导逻辑",
      "start": 起始秒, "end": 结束秒,
@@ -79,12 +80,12 @@ SYSTEM_PROMPT = """你是一名严谨的知识整理专家，擅长把视频转�
 
 规则：
 - knowledge_points 提取 3-8 个一级知识点；确有细分必要时才给 children（0-4 个）。
-- 时间取自转写稿中 [分:秒] 标记，换算为秒；无法定位时用 null。
+- 时间取自转写稿中 [分:秒] 标记，换算为秒；纯文档输入没有时间信息，start/end 一律用 null。
 - 输入若包含「画面文字」，作为补充上下文使用：屏幕上的标题、公式、表格、字幕可用于
   修正语音转写中的同音字与术语错误；不要为纯装饰性画面文字单独编造知识点。
 - action_items 0-5 个；suggested 为 "todo"（待办）或 "event"（需安排时间的日程）。
 - tags 3-6 个，简短通用，体现领域与主题。
-- 若转写稿内容过短或无实质知识内容，knowledge_points 可以为空数组，summary 说明情况。"""
+- 若内容过短或无实质知识内容，knowledge_points 可以为空数组，summary 说明情况。"""
 
 
 MERGE_SYSTEM_PROMPT = """你是知识整理专家。下面是对同一个视频各分段的结构化解析结果（JSON 数组）。
@@ -137,6 +138,31 @@ def _chunk_segments(segments: list[dict], max_sec: int) -> list[list[dict]]:
     return chunks
 
 
+def _chunk_text(text: str, max_chars: int = 3000) -> list[str]:
+    """按段落切分文档正文（超长段落硬切）。"""
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    chunks: list[str] = []
+    current = ""
+    for para in paragraphs:
+        if len(para) > max_chars:
+            if current:
+                chunks.append(current)
+                current = ""
+            while len(para) > max_chars:
+                chunks.append(para[:max_chars])
+                para = para[max_chars:]
+            current = para
+            continue
+        if len(current) + len(para) + 2 <= max_chars:
+            current = f"{current}\n\n{para}" if current else para
+        else:
+            chunks.append(current)
+            current = para
+    if current:
+        chunks.append(current)
+    return chunks or [text[:max_chars]]
+
+
 class KnowledgeExtractPlugin(BaseAIPlugin):
     @property
     def plugin_id(self) -> str:
@@ -151,15 +177,35 @@ class KnowledgeExtractPlugin(BaseAIPlugin):
         max_sec = int(cfg.get("max_segment_sec", 600))
         retry_times = int(cfg.get("retry_times", 1))
 
-        segments: list[dict] = input_data.get("segments", [])
+        segments: list[dict] = input_data.get("segments", []) or []
+        plain_text: str = (input_data.get("plain_text") or "").strip()
         ocr_blocks: list[dict] = input_data.get("ocr_blocks", []) or []
         meta: dict = input_data.get("meta", {})
         duration = int(input_data.get("duration_sec") or meta.get("duration_sec") or 0)
 
-        if not segments:
-            raise LLMError("转写片段为空，无法解析")
+        if not segments and not plain_text:
+            raise LLMError("转写片段与文档正文均为空，无法解析")
 
         client = LLMClient()
+
+        # ---- 文档模式：无时间戳，按段落切块 ----
+        if plain_text and not segments:
+            header = f"文档标题：{meta.get('title', '未知')}\n\n以下是文档正文：\n"
+            chunks = _chunk_text(plain_text, int(cfg.get("max_doc_chars", 3000)))
+            logger.info("文档解析：%d 字，切为 %d 块", len(plain_text), len(chunks))
+            if len(chunks) == 1:
+                analysis = await self._analyze(client, header + chunks[0], retry_times)
+                return analysis.model_dump()
+            import json
+
+            partials: list[dict] = []
+            for chunk in chunks:
+                partial = await self._analyze(client, header + chunk, retry_times)
+                partials.append(partial.model_dump())
+            merged = await self._merge(client, json.dumps(partials, ensure_ascii=False), retry_times)
+            return merged.model_dump()
+
+        # ---- 视频模式：带时间戳转写稿（+ 画面文字融合）----
         header = (
             f"视频标题：{meta.get('title', '未知')}\n"
             f"视频时长：{duration // 60}分{duration % 60}秒\n\n"
@@ -184,7 +230,7 @@ class KnowledgeExtractPlugin(BaseAIPlugin):
         if duration > max_sec:
             chunks = _chunk_segments(segments, max_sec)
             logger.info("长视频分段解析：%d 段（每段 ≤%d 秒）", len(chunks), max_sec)
-            partials: list[dict] = []
+            partials = []
             for i, chunk in enumerate(chunks):
                 partial = await self._analyze(client, _compose(chunk), retry_times)
                 partials.append(partial.model_dump())

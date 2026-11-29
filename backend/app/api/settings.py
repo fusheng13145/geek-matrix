@@ -74,6 +74,76 @@ async def update_settings(db: SessionDep, plugin_id: str, data: PluginConfigUpda
     return _cfg_out(row)
 
 
+@router.get("/stats", response_model=list[dict])
+async def plugin_stats(db: SessionDep):
+    """各插件调用统计：次数 / 成功率 / 平均耗时 / 最近错误。"""
+    from sqlalchemy import select
+
+    from app.models.plugin import PluginInvocation
+
+    rows = list(
+        (
+            await db.execute(
+                select(PluginInvocation).order_by(PluginInvocation.created_at.desc()).limit(1000)
+            )
+        ).scalars()
+    )
+    agg: dict[str, dict] = {}
+    for r in rows:
+        a = agg.setdefault(
+            r.plugin_id,
+            {"plugin_id": r.plugin_id, "calls": 0, "success": 0, "total_ms": 0,
+             "last_error": "", "last_called_at": None},
+        )
+        a["calls"] += 1
+        a["success"] += 1 if r.success else 0
+        a["total_ms"] += r.duration_ms
+        if a["last_called_at"] is None or (r.created_at and r.created_at > a["last_called_at"]):
+            a["last_called_at"] = r.created_at
+        if not r.success and not a["last_error"]:
+            a["last_error"] = r.error
+    out = []
+    for a in agg.values():
+        out.append(
+            {
+                "plugin_id": a["plugin_id"],
+                "calls": a["calls"],
+                "success_rate": round(a["success"] / a["calls"], 3) if a["calls"] else 0,
+                "avg_ms": int(a["total_ms"] / a["calls"]) if a["calls"] else 0,
+                "last_error": a["last_error"],
+                "last_called_at": a["last_called_at"],
+            }
+        )
+    out.sort(key=lambda x: x["calls"], reverse=True)
+    return out
+
+
+@router.get("/invocations", response_model=list[dict])
+async def plugin_invocations(db: SessionDep, limit: int = 50):
+    """最近的插件调用日志。"""
+    from sqlalchemy import select
+
+    from app.models.plugin import PluginInvocation
+
+    rows = list(
+        (
+            await db.execute(
+                select(PluginInvocation).order_by(PluginInvocation.created_at.desc()).limit(limit)
+            )
+        ).scalars()
+    )
+    return [
+        {
+            "plugin_id": r.plugin_id,
+            "success": bool(r.success),
+            "duration_ms": r.duration_ms,
+            "error": r.error,
+            "created_at": r.created_at,
+        }
+        for r in rows
+    ]
+
+
 @router.get("/system", response_model=SystemStatusOut)
 async def system_status(db: SessionDep):
     llm_cfg = registry.get_config("ai.llm")

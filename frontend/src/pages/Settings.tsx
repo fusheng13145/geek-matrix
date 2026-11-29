@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { App, Button, Card, Form, Input, Space, Spin, Switch, Tag, Typography } from "antd";
+import { App, Button, Card, Form, Input, Space, Spin, Switch, Table, Tag, Typography } from "antd";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getSystemStatus, listSettings, updateSettings } from "../api";
-import type { PluginConfig, SystemStatus } from "../api/types";
+import { getSystemStatus, listSettings, pluginStats, updateSettings } from "../api";
+import type { PluginConfig, PluginStats, SystemStatus } from "../api/types";
 
 const TYPE_COLORS: Record<string, string> = { source: "blue", ai: "purple", tool: "green" };
 const SECRET_KEYS = new Set(["api_key", "secret", "token"]);
@@ -18,6 +18,7 @@ export default function Settings() {
 
   const { data: system } = useQuery({ queryKey: ["systemStatus"], queryFn: getSystemStatus, refetchInterval: 30000 });
   const { data: plugins = [], isLoading } = useQuery({ queryKey: ["settings"], queryFn: listSettings });
+  const { data: stats = [] } = useQuery({ queryKey: ["pluginStats"], queryFn: pluginStats, refetchInterval: 30000 });
 
   const updateMut = useMutation({
     mutationFn: ({ pluginId, body }: { pluginId: string; body: { enabled?: boolean; config?: Record<string, unknown> } }) =>
@@ -74,6 +75,42 @@ export default function Settings() {
           </Space>
         ) : (
           <Spin />
+        )}
+      </Card>
+
+      <Typography.Title level={4}>插件调用统计</Typography.Title>
+      <Card size="small" style={{ marginBottom: 16 }}>
+        {stats.length === 0 ? (
+          <Typography.Text type="secondary">暂无调用记录（导入/解析一次后即可看到统计）</Typography.Text>
+        ) : (
+          <Table<PluginStats>
+            size="small"
+            rowKey="plugin_id"
+            pagination={false}
+            dataSource={stats}
+            columns={[
+              { title: "插件", dataIndex: "plugin_id", key: "plugin_id" },
+              { title: "调用次数", dataIndex: "calls", key: "calls", width: 100 },
+              {
+                title: "成功率",
+                dataIndex: "success_rate",
+                key: "success_rate",
+                width: 100,
+                render: (v: number) => (
+                  <Tag color={v >= 0.9 ? "green" : v >= 0.5 ? "orange" : "red"}>{Math.round(v * 100)}%</Tag>
+                ),
+              },
+              { title: "平均耗时", dataIndex: "avg_ms", key: "avg_ms", width: 110,
+                render: (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${v}ms`) },
+              {
+                title: "最近错误",
+                dataIndex: "last_error",
+                key: "last_error",
+                ellipsis: true,
+                render: (v: string) => (v ? <Typography.Text type="danger" style={{ fontSize: 12 }}>{v}</Typography.Text> : "-"),
+              },
+            ]}
+          />
         )}
       </Card>
 

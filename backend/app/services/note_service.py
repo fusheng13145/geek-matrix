@@ -29,6 +29,7 @@ async def ensure_tags(session: AsyncSession, names: list[str]) -> list[Tag]:
 
     tags: list[Tag] = []
     seen: set[str] = set()
+    used_ids: set[str] = set()  # 同一标签对象只返回一次（大小写变体对齐后避免主键冲突）
     for raw in names:
         name = raw.strip().strip("#")
         if not name or name in seen:
@@ -46,7 +47,9 @@ async def ensure_tags(session: AsyncSession, names: list[str]) -> list[Tag]:
             session.add(tag)
             await session.flush()
             norm_map[key] = tag
-        tags.append(tag)
+        if tag.id not in used_ids:
+            used_ids.add(tag.id)
+            tags.append(tag)
     return tags
 
 

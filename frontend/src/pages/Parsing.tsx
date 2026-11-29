@@ -114,14 +114,16 @@ export default function Parsing() {
     onError: (e: Error) => message.error(e.message),
   });
   const importMut = useMutation({
-    mutationFn: importUrl,
-    onSuccess: (job) => {
-      message.success(
-        job.duplicate ? "该链接已有导入记录，已返回原有任务" : "导入成功，后台正在下载与解析",
-      );
+    mutationFn: (url: string) => importUrl(url),
+    onSuccess: (res) => {
+      if (res.jobs.length === 0) {
+        message.info(res.message || "没有新文章需要导入");
+        return;
+      }
+      message.success(res.message || (res.jobs[0].duplicate ? "该链接已有导入记录，已返回原有任务" : "导入成功，后台正在处理"));
       setUrlInput("");
       invalidate();
-      setOpenJobId(job.id);
+      setOpenJobId(res.jobs[0].id);
     },
     onError: (e: Error) => message.error(e.message),
   });
@@ -188,18 +190,18 @@ export default function Parsing() {
             onError?.(e as Error);
           }
         }}
-        accept=".mp4,.mov,.mkv,.avi,.webm,.m4v,.ts,.flv,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus"
+        accept=".mp4,.mov,.mkv,.avi,.webm,.m4v,.ts,.flv,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.pdf,.txt,.md,.markdown"
       >
         <p className="ant-upload-drag-icon">
           <CloudUploadOutlined style={{ fontSize: 44, color: "#4f6ef2" }} />
         </p>
-        <p className="ant-upload-text">点击或拖拽视频/音频文件到此处上传</p>
-        <p className="ant-upload-hint">上传后自动完成：音频提取 → 语音转写 → AI 知识点提炼 → 生成结构化笔记</p>
+        <p className="ant-upload-text">点击或拖拽 视频 / 音频 / 文档（PDF、TXT、MD） 到此处上传</p>
+        <p className="ant-upload-hint">自动链路：音频提取 → 语音转写 →（OCR 画面文字）→ AI 知识点提炼 → 结构化笔记；文档直接提炼</p>
       </Upload.Dragger>
 
       <Space.Compact block style={{ marginTop: 12 }}>
         <Input
-          placeholder="粘贴抖音分享口令 / 短链 / 完整链接"
+          placeholder="粘贴链接：抖音/B站分享口令、网页文章、RSS 订阅"
           prefix={<LinkOutlined style={{ color: "#bbb" }} />}
           value={urlInput}
           onChange={(e) => setUrlInput(e.target.value)}
@@ -294,7 +296,7 @@ export default function Parsing() {
 
             {detail.status === "COMPLETED" && (
               <>
-                {detail.file_available && (
+                {detail.file_available && detail.content_type === "video" && (
                   <video
                     ref={videoRef}
                     src={jobMediaUrl(detail.id)}
@@ -307,7 +309,7 @@ export default function Parsing() {
                   <Alert type="success" message={detail.summary} style={{ marginBottom: 12 }} />
                 )}
 
-                {detail.knowledge_points.length > 0 && detail.file_available && (
+                {detail.knowledge_points.length > 0 && detail.file_available && detail.content_type === "video" && (
                   <Card title="知识点快速回看" size="small" style={{ marginBottom: 12 }}>
                     {detail.knowledge_points.map((kp, i) => (
                       <Tag
@@ -392,7 +394,10 @@ export default function Parsing() {
                       </Space>
                     }
                   >
-                    <MarkdownView content={noteDetail.content} onSeek={seekTo} />
+                    <MarkdownView
+                      content={noteDetail.content}
+                      onSeek={detail.content_type === "video" ? seekTo : undefined}
+                    />
                   </Card>
                 )}
                 {noteDetail && editing && (
@@ -414,12 +419,14 @@ export default function Parsing() {
                   </Card>
                 )}
 
-                {/* 转写原文（可溯源） */}
-                <Card title="转写原文" size="small" style={{ marginTop: 12 }}>
-                  <Typography.Paragraph style={{ whiteSpace: "pre-wrap", maxHeight: 260, overflow: "auto", fontSize: 13, color: "#555" }}>
-                    {detail.full_text || "（无）"}
-                  </Typography.Paragraph>
-                </Card>
+                {/* 转写原文（可溯源；文档导入时正文即笔记，不重复展示） */}
+                {detail.content_type !== "text" && (
+                  <Card title="转写原文" size="small" style={{ marginTop: 12 }}>
+                    <Typography.Paragraph style={{ whiteSpace: "pre-wrap", maxHeight: 260, overflow: "auto", fontSize: 13, color: "#555" }}>
+                      {detail.full_text || "（无）"}
+                    </Typography.Paragraph>
+                  </Card>
+                )}
 
                 {/* 画面文字（OCR 多模态融合输入） */}
                 {detail.ocr_text && (
