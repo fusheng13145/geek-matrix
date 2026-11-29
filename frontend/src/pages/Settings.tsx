@@ -85,9 +85,10 @@ export default function Settings() {
 
   return (
     <div style={{ maxWidth: 780 }}>
-      <Typography.Title level={3} style={{ marginTop: 0 }}>
-        设置
-      </Typography.Title>
+      <div style={{ marginBottom: 14 }}>
+        <div className="page-title">设置</div>
+        <div className="page-subtitle">账户、插件热配置与调用统计</div>
+      </div>
 
       <Card title="系统状态" size="small" style={{ marginBottom: 16 }}>
         {system ? (

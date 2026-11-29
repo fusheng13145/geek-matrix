@@ -59,9 +59,10 @@ export default function Todos() {
 
   return (
     <div style={{ maxWidth: 760 }}>
-      <Typography.Title level={3} style={{ marginTop: 0 }}>
-        待办清单
-      </Typography.Title>
+      <div style={{ marginBottom: 14 }}>
+        <div className="page-title">待办清单</div>
+        <div className="page-subtitle">今日要事与来自解析的行动项</div>
+      </div>
 
       <Card size="small" style={{ marginBottom: 12 }}>
         <Form form={form} layout="inline" onFinish={submit}>

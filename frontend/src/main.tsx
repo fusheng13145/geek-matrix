@@ -19,7 +19,33 @@ const queryClient = new QueryClient({
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: "#4f6ef2" } }}>
+      <ConfigProvider
+        locale={zhCN}
+        theme={{
+          token: {
+            colorPrimary: "#4f6ef2",
+            colorInfo: "#4f6ef2",
+            borderRadius: 8,
+            colorBgLayout: "#f4f6fb",
+            fontFamily:
+              "-apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif",
+            colorText: "#2b2f3a",
+          },
+          components: {
+            Card: {
+              boxShadowTertiary: "0 1px 3px rgba(16,24,40,.06), 0 1px 2px rgba(16,24,40,.04)",
+              borderRadiusLG: 12,
+            },
+            Menu: {
+              itemSelectedBg: "#e8edff",
+              itemSelectedColor: "#3b5bdb",
+              itemBorderRadius: 8,
+              itemMarginInline: 10,
+            },
+            Table: { headerBg: "#f7f8fc" },
+          },
+        }}
+      >
         <AntApp>
           <App />
         </AntApp>

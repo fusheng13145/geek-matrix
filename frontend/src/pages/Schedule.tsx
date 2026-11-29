@@ -113,9 +113,10 @@ export default function Schedule() {
 
   return (
     <div>
-      <Typography.Title level={3} style={{ marginTop: 0 }}>
-        日程管理
-      </Typography.Title>
+      <div style={{ marginBottom: 14 }}>
+        <div className="page-title">日程管理</div>
+        <div className="page-subtitle">月视图一览，支持 .ics 订阅到系统日历</div>
+      </div>
 
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
         <Card

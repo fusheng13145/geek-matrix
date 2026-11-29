@@ -271,103 +271,113 @@ export default function Knowledge() {
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          知识库
-        </Typography.Title>
-        <Segmented
-          value={searchMode}
-          onChange={(v) => {
-            setSearchMode(v as "keyword" | "semantic");
-            setQ("");
-            setSemanticHits(null);
-          }}
-          options={[
-            { value: "keyword", label: "关键词" },
-            { value: "semantic", label: "语义" },
-          ]}
-        />
-        <Input.Search
-          placeholder={searchMode === "semantic" ? "语义检索：按含义查找相关笔记" : "全文检索：关键词可溯源到笔记内容"}
-          style={{ width: 380 }}
-          allowClear
-          enterButton
-          loading={semanticLoading}
-          onSearch={onSearch}
-        />
-        <Select allowClear placeholder="按标签筛选" style={{ width: 160 }} value={tag} onChange={setTag}
-          options={tags.map((t) => ({ value: t.name, label: `${t.name} (${t.count})` }))} />
-        <Button icon={<QuestionCircleOutlined />} onClick={() => setAskOpen(true)}>
-          AI 问答
-        </Button>
-        <Button onClick={openGraph}>知识图谱</Button>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
-          新建笔记
-        </Button>
-        <Button icon={<DownloadOutlined />} href={exportAllNotesUrl()}>
-          导出全部
-        </Button>
+      <div style={{ marginBottom: 16 }}>
+        <div className="page-title">知识库</div>
+        <div className="page-subtitle">沉淀每一份输入：视频、文档、网页与订阅，均可检索、提问与复习</div>
       </div>
 
-      <Card loading={isLoading && searchMode === "keyword"} size="small">
-        {searchMode === "semantic" ? (
-          semanticHits === null ? (
+      <Card size="small" className="gm-card" style={{ marginBottom: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <Segmented
+            value={searchMode}
+            onChange={(v) => {
+              setSearchMode(v as "keyword" | "semantic");
+              setQ("");
+              setSemanticHits(null);
+            }}
+            options={[
+              { value: "keyword", label: "关键词" },
+              { value: "semantic", label: "语义" },
+            ]}
+          />
+          <Input.Search
+            placeholder={searchMode === "semantic" ? "按含义查找相关笔记，如「如何安排复习」" : "关键词全文检索"}
+            style={{ width: 360 }}
+            allowClear
+            enterButton
+            loading={semanticLoading}
+            onSearch={onSearch}
+          />
+          <Select allowClear placeholder="按标签筛选" style={{ width: 150 }} value={tag} onChange={setTag}
+            options={tags.map((t) => ({ value: t.name, label: `${t.name} (${t.count})` }))} />
+          <div style={{ flex: 1 }} />
+          <Button icon={<QuestionCircleOutlined />} onClick={() => setAskOpen(true)}>
+            AI 问答
+          </Button>
+          <Button onClick={openGraph}>知识图谱</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+            新建笔记
+          </Button>
+          <Button icon={<DownloadOutlined />} href={exportAllNotesUrl()}>
+            导出全部
+          </Button>
+        </div>
+      </Card>
+
+      {searchMode === "semantic" ? (
+        semanticHits === null ? (
+          <Card size="small" className="gm-card">
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="输入问题或主题，按含义检索全部笔记" />
-          ) : semanticHits.length === 0 ? (
+          </Card>
+        ) : semanticHits.length === 0 ? (
+          <Card size="small" className="gm-card">
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有找到语义相关的内容" />
-          ) : (
-            semanticHits.map((h, i) => (
-              <div key={`${h.note_id}-${i}`} style={{ padding: "10px 4px", borderBottom: "1px solid #f0f0f0" }}>
-                <a onClick={() => openDetail(h.note_id)} style={{ fontWeight: 600 }}>
-                  {h.title}
-                </a>
-                <Tag style={{ marginLeft: 8 }} color="blue">
-                  相关度 {Math.round(h.score * 100)}%
-                </Tag>
-                <div style={{ fontSize: 13, color: "#555", marginTop: 4 }}>{h.chunk.slice(0, 200)}</div>
-              </div>
-            ))
-          )
-        ) : isSearch ? (
-          hits.length === 0 ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未检索到相关内容" />
-          ) : (
-            hits.map((h) => (
-              <div key={h.note.id} style={{ padding: "10px 4px", borderBottom: "1px solid #f0f0f0" }}>
-                <a onClick={() => openDetail(h.note.id)} style={{ fontWeight: 600 }}>
-                  {h.note.title}
-                </a>
-                <div style={{ fontSize: 13, color: "#555", marginTop: 2 }} dangerouslySetInnerHTML={{ __html: h.snippet }} />
-                <Space style={{ marginTop: 4 }}>
-                  {h.note.tags.map((t) => (
-                    <Tag key={t}>#{t}</Tag>
-                  ))}
-                  <span style={{ color: "#999", fontSize: 12 }}>{new Date(h.note.updated_at).toLocaleString("zh-CN")}</span>
-                </Space>
-              </div>
-            ))
-          )
-        ) : notes.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="知识库还没有笔记，导入视频/文档或新建笔记开始沉淀知识" />
+          </Card>
         ) : (
-          notes.map((n) => (
-            <div key={n.id} style={{ display: "flex", alignItems: "center", padding: "10px 4px", borderBottom: "1px solid #f0f0f0" }}>
-              <div style={{ flex: 1 }}>
-                <a onClick={() => openDetail(n.id)} style={{ fontWeight: 600 }}>
-                  {n.title}
-                </a>
-                <Space style={{ marginTop: 2 }}>
+          semanticHits.map((h, i) => (
+            <div key={`${h.note_id}-${i}`} className="gm-row-card" onClick={() => openDetail(h.note_id)}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <a style={{ fontWeight: 600, fontSize: 15 }}>{h.title}</a>
+                <span className="score-track">
+                  <span className="score-fill" style={{ width: `${Math.round(h.score * 100)}%` }} />
+                </span>
+                <span style={{ color: "#7c5cff", fontSize: 12 }}>{Math.round(h.score * 100)}%</span>
+              </div>
+              <div style={{ fontSize: 13, color: "#5a6180", marginTop: 6, lineHeight: 1.7 }}>
+                {h.chunk.slice(0, 200)}
+              </div>
+            </div>
+          ))
+        )
+      ) : (
+        <Card loading={isLoading} size="small" className="gm-card">
+          {isSearch ? (
+            hits.length === 0 ? (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未检索到相关内容" />
+            ) : (
+              hits.map((h) => (
+                <div key={h.note.id} className="gm-row-card" onClick={() => openDetail(h.note.id)}>
+                  <a style={{ fontWeight: 600, fontSize: 15 }}>{h.note.title}</a>
+                  <div style={{ fontSize: 13, color: "#5a6180", marginTop: 4 }} dangerouslySetInnerHTML={{ __html: h.snippet }} />
+                  <Space style={{ marginTop: 6 }}>
+                    {h.note.tags.map((t) => (
+                      <Tag key={t}>#{t}</Tag>
+                    ))}
+                    <span style={{ color: "#999", fontSize: 12 }}>{new Date(h.note.updated_at).toLocaleString("zh-CN")}</span>
+                  </Space>
+                </div>
+              ))
+            )
+          ) : notes.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="知识库还没有笔记，导入视频/文档或新建笔记开始沉淀知识" />
+          ) : (
+            notes.map((n) => (
+              <div key={n.id} className="gm-row-card" onClick={() => openDetail(n.id)}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <a style={{ fontWeight: 600, fontSize: 15 }}>{n.title}</a>
+                  {n.status === "draft" && <Tag color="orange">草稿待确认</Tag>}
+                </div>
+                <Space style={{ marginTop: 6 }}>
                   {n.tags.map((t) => (
                     <Tag key={t}>#{t}</Tag>
                   ))}
+                  <span style={{ color: "#999", fontSize: 12 }}>{new Date(n.updated_at).toLocaleString("zh-CN")}</span>
                 </Space>
               </div>
-              {n.status === "draft" && <Tag color="orange">草稿待确认</Tag>}
-              <span style={{ color: "#999", fontSize: 12, marginLeft: 12 }}>{new Date(n.updated_at).toLocaleString("zh-CN")}</span>
-            </div>
-          ))
-        )}
-      </Card>
+            ))
+          )}
+        </Card>
+      )}
 
       {/* AI 问答抽屉 */}
       <Drawer

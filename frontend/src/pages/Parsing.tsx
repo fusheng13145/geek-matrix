@@ -174,11 +174,13 @@ export default function Parsing() {
 
   return (
     <div style={{ maxWidth: 860 }}>
-      <Typography.Title level={3} style={{ marginTop: 0 }}>
-        视频知识解析
-      </Typography.Title>
+      <div style={{ marginBottom: 16 }}>
+        <div className="page-title">视频知识解析</div>
+        <div className="page-subtitle">视频 / 音频 / 文档 一键导入，AI 自动提炼结构化知识笔记</div>
+      </div>
 
       <Upload.Dragger
+        className="gm-dragger"
         name="file"
         multiple={false}
         showUploadList={false}
@@ -216,29 +218,33 @@ export default function Parsing() {
         </Button>
       </Space.Compact>
 
-      <Card title="解析任务" size="small" style={{ marginTop: 16 }}>
+      <Card
+        title={`解析任务${jobs.length ? ` · 共 ${jobs.length} 个` : ""}`}
+        size="small"
+        style={{ marginTop: 16 }}
+        className="gm-card"
+      >
         {jobs.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无解析任务" />}
         <List
           dataSource={jobs}
           renderItem={(j) => (
-            <List.Item
-              actions={[
-                <a key="open" onClick={() => { setOpenJobId(j.id); setEditing(false); }}>
-                  查看
-                </a>,
-              ]}
+            <div
+              className="job-item"
+              data-status={j.status}
+              onClick={() => {
+                setOpenJobId(j.id);
+                setEditing(false);
+              }}
+              style={{ cursor: "pointer" }}
             >
-              <List.Item.Meta
-                title={
-                  <Space>
-                    {j.title || "(未命名)"}
-                    <Tag>{SOURCE_LABEL[j.source_type] ?? j.source_type}</Tag>
-                  </Space>
-                }
-                description={new Date(j.created_at).toLocaleString("zh-CN")}
-              />
-              <Tag color={STATUS_COLORS[j.status]}>{j.status}</Tag>
-            </List.Item>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontWeight: 600 }}>{j.title || "(未命名)"}</span>
+                <Tag>{SOURCE_LABEL[j.source_type] ?? j.source_type}</Tag>
+                <div style={{ flex: 1 }} />
+                <span style={{ color: "#999", fontSize: 12 }}>{new Date(j.created_at).toLocaleString("zh-CN")}</span>
+                <Tag color={STATUS_COLORS[j.status]}>{j.status}</Tag>
+              </div>
+            </div>
           )}
         />
       </Card>
