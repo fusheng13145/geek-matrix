@@ -29,7 +29,7 @@ body,
 
 /* ---- 页面骨架 ---- */
 .page {
-  max-width: 1180px;
+  max-width: 1120px;
   margin: 0 auto;
   animation: pageIn 0.25s ease;
 }
@@ -164,6 +164,15 @@ body,
 .stat-label {
   font-size: 12px;
   color: #8b93a7;
+}
+
+/* ---- 紧凑空态（避免卡片被撑高） ---- */
+.compact-empty .ant-empty-image {
+  height: 44px;
+}
+.compact-empty .ant-empty-description {
+  margin-top: 4px;
+  font-size: 12px;
 }
 
 /* ---- 语义分数条 ---- */

@@ -39,7 +39,7 @@ function StatCard({
   value,
   label,
 }: {
-  icon: ReactNode;
+  icon: React.ReactNode;
   tint: { bg: string; fg: string };
   value: number | string;
   label: string;
@@ -56,6 +56,14 @@ function StatCard({
         </div>
       </div>
     </Card>
+  );
+}
+
+function EmptyHint({ text }: { text: string }) {
+  return (
+    <div className="compact-empty">
+      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={text} />
+    </div>
   );
 }
 
@@ -87,17 +95,16 @@ export default function Dashboard() {
 
   return (
     <div>
-      <div style={{ marginBottom: 18 }}>
-        <div className="page-title">
+      <div style={{ marginBottom: 16, display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+        <span className="page-title">
           {greeting()}，继续沉淀知识
-          <span style={{ fontWeight: 400, fontSize: 14, color: "#8b93a7", marginLeft: 10 }}>
-            {d?.date ?? ""}
-          </span>
-        </div>
-        <div className="page-subtitle">今日待办、日程、复习与最新笔记，一页尽览</div>
+        </span>
+        <span className="page-subtitle" style={{ marginTop: 0 }}>
+          {d?.date ?? ""} · 今日待办、日程、复习与最新笔记一页尽览
+        </span>
       </div>
 
-      <Row gutter={14}>
+      <Row gutter={[14, 14]}>
         <Col span={6}>
           <StatCard icon={<CheckSquareOutlined />} tint={{ bg: "#e8edff", fg: "#3b5bdb" }} value={pendingToday.length} label="待办（今日到期/逾期）" />
         </Col>
@@ -112,141 +119,155 @@ export default function Dashboard() {
         </Col>
       </Row>
 
-      <Row gutter={14} style={{ marginTop: 16 }}>
-        <Col span={12}>
+      {/* 主列 + 侧栏：左侧放需要宽度的工作区，右侧放轻量速览 */}
+      <Row gutter={[14, 14]} style={{ marginTop: 4 }} align="top">
+        <Col span={16}>
           <Card title="今日待办" size="small" className="gm-card" loading={isLoading}>
-            {pendingToday.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无今日待办，享受清爽的一天" />}
-            <List
-              dataSource={pendingToday}
-              renderItem={(t) => (
-                <List.Item
-                  actions={[
-                    <a key="done" onClick={() => toggleTodo(t)}>
-                      标记完成
-                    </a>,
-                  ]}
-                >
-                  <List.Item.Meta
-                    title={
-                      <span>
-                        {t.due_at && new Date(t.due_at) < new Date() && <Tag color="red">已逾期</Tag>}
-                        {t.title}
-                      </span>
-                    }
-                    description={
-                      <span>
-                        <Tag color={t.priority === "high" ? "red" : t.priority === "low" ? "blue" : "orange"}>
-                          {t.priority === "high" ? "高" : t.priority === "low" ? "低" : "中"}优先级
-                        </Tag>
-                        {t.due_at ? `截止 ${new Date(t.due_at).toLocaleString("zh-CN")}` : ""}
-                      </span>
-                    }
-                  />
-                </List.Item>
-              )}
-            />
+            {pendingToday.length === 0 ? (
+              <EmptyHint text="暂无今日待办" />
+            ) : (
+              <List
+                size="small"
+                dataSource={pendingToday}
+                renderItem={(t) => (
+                  <List.Item
+                    actions={[
+                      <a key="done" onClick={() => toggleTodo(t)}>
+                        标记完成
+                      </a>,
+                    ]}
+                  >
+                    <List.Item.Meta
+                      title={
+                        <span>
+                          {t.due_at && new Date(t.due_at) < new Date() && <Tag color="red">已逾期</Tag>}
+                          {t.title}
+                        </span>
+                      }
+                      description={
+                        <span>
+                          <Tag color={t.priority === "high" ? "red" : t.priority === "low" ? "blue" : "orange"}>
+                            {t.priority === "high" ? "高" : t.priority === "low" ? "低" : "中"}优先级
+                          </Tag>
+                          {t.due_at ? `截止 ${new Date(t.due_at).toLocaleString("zh-CN")}` : ""}
+                        </span>
+                      }
+                    />
+                  </List.Item>
+                )}
+              />
+            )}
           </Card>
 
           <Card
-            title="今日复习"
+            title={`最近解析任务${(d?.recent_jobs.length ?? 0) ? ` · ${d?.recent_jobs.length}` : ""}`}
             size="small"
             className="gm-card"
             style={{ marginTop: 14 }}
             loading={isLoading}
-            extra={<Tag color="purple">艾宾浩斯 1/2/4/7/15 天</Tag>}
           >
-            {reviews.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无到期复习，保持节奏" />}
-            <List
-              dataSource={reviews}
-              renderItem={(r) => (
-                <List.Item
-                  actions={[
-                    <a key="pass" style={{ color: "#0e9f74", fontWeight: 600 }} onClick={() => answerMut.mutate({ id: r.id, result: "pass" })}>
-                      记住了
-                    </a>,
-                    <a key="fail" style={{ color: "#cf1322" }} onClick={() => answerMut.mutate({ id: r.id, result: "fail" })}>
-                      忘了
-                    </a>,
-                  ]}
-                >
-                  <List.Item.Meta
-                    title={r.knowledge_point}
-                    description={
-                      <span>
-                        来自「{r.note_title}」 ·{" "}
-                        <Tag color="geekblue" style={{ marginLeft: 4 }}>
-                          第 {r.interval_stage + 1} 轮
-                        </Tag>
-                        到期 {r.due_date}
-                      </span>
-                    }
-                  />
-                </List.Item>
-              )}
-            />
-          </Card>
-
-          <Card title="最近解析任务" size="small" className="gm-card" style={{ marginTop: 14 }} loading={isLoading}>
-            {d?.recent_jobs.length === 0 && (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有解析任务，去「视频解析」导入视频吧" />
+            {(d?.recent_jobs.length ?? 0) === 0 ? (
+              <EmptyHint text="还没有解析任务，去「视频解析」导入视频吧" />
+            ) : (
+              <List
+                size="small"
+                dataSource={d?.recent_jobs ?? []}
+                renderItem={(j: ParseJob) => (
+                  <List.Item>
+                    <List.Item.Meta
+                      title={j.title || "(未命名)"}
+                      description={new Date(j.created_at).toLocaleString("zh-CN")}
+                    />
+                    <StatusBadge status={j.status} />
+                  </List.Item>
+                )}
+              />
             )}
-            <List
-              dataSource={d?.recent_jobs ?? []}
-              renderItem={(j: ParseJob) => (
-                <List.Item>
-                  <List.Item.Meta title={j.title || "(未命名)"} description={new Date(j.created_at).toLocaleString("zh-CN")} />
-                  <StatusBadge status={j.status} />
-                </List.Item>
-              )}
-            />
-          </Card>
-        </Col>
-
-        <Col span={12}>
-          <Card title="今日日程" size="small" className="gm-card" loading={isLoading}>
-            {(d?.events_today.length ?? 0) === 0 && (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="今天暂无日程安排" />
-            )}
-            <Timeline
-              items={(d?.events_today ?? []).map((e) => ({
-                children: (
-                  <div>
-                    <b>{e.title}</b>
-                    <div style={{ color: "#999", fontSize: 12 }}>
-                      {e.all_day ? "全天" : new Date(e.start_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
-                      {e.source === "parse" && <Tag style={{ marginLeft: 8 }} color="purple">来自视频解析</Tag>}
-                    </div>
-                  </div>
-                ),
-              }))}
-            />
           </Card>
 
           <Card title="最近笔记" size="small" className="gm-card" style={{ marginTop: 14 }} loading={isLoading}>
-            {(d?.recent_notes.length ?? 0) === 0 && (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="知识库还是空的" />
+            {(d?.recent_notes.length ?? 0) === 0 ? (
+              <EmptyHint text="知识库还是空的" />
+            ) : (
+              <List
+                size="small"
+                dataSource={d?.recent_notes ?? []}
+                renderItem={(n) => (
+                  <List.Item>
+                    <List.Item.Meta
+                      title={n.title}
+                      description={
+                        <span>
+                          {n.tags.slice(0, 4).map((t) => (
+                            <Tag key={t} style={{ marginInlineEnd: 4 }}>
+                              #{t}
+                            </Tag>
+                          ))}
+                          <span style={{ color: "#999" }}>{new Date(n.updated_at).toLocaleString("zh-CN")}</span>
+                        </span>
+                      }
+                    />
+                    {n.status === "draft" && <Tag color="orange">待确认</Tag>}
+                  </List.Item>
+                )}
+              />
             )}
-            <List
-              dataSource={d?.recent_notes ?? []}
-              renderItem={(n) => (
-                <List.Item>
-                  <List.Item.Meta
-                    title={n.title}
-                    description={
-                      <span>
-                        {n.tags.map((t) => (
-                          <Tag key={t} style={{ marginInlineEnd: 4 }}>
-                            #{t}
-                          </Tag>
-                        ))}
-                        <span style={{ color: "#999" }}>{new Date(n.updated_at).toLocaleString("zh-CN")}</span>
-                      </span>
-                    }
-                  />
-                  {n.status === "draft" && <Tag color="orange">待确认</Tag>}
-                </List.Item>
-              )}
-            />
+          </Card>
+        </Col>
+
+        <Col span={8}>
+          <Card
+            title="今日复习"
+            size="small"
+            className="gm-card"
+            loading={isLoading}
+            extra={<Tag color="purple">1/2/4/7/15 天</Tag>}
+          >
+            {reviews.length === 0 ? (
+              <EmptyHint text="暂无到期复习" />
+            ) : (
+              <List
+                size="small"
+                dataSource={reviews}
+                renderItem={(r) => (
+                  <List.Item
+                    actions={[
+                      <a key="pass" style={{ color: "#0e9f74", fontWeight: 600 }} onClick={() => answerMut.mutate({ id: r.id, result: "pass" })}>
+                        记住了
+                      </a>,
+                      <a key="fail" style={{ color: "#cf1322" }} onClick={() => answerMut.mutate({ id: r.id, result: "fail" })}>
+                        忘了
+                      </a>,
+                    ]}
+                  >
+                    <List.Item.Meta
+                      title={<Typography.Text style={{ fontSize: 13 }}>{r.knowledge_point}</Typography.Text>}
+                      description={`「${r.note_title}」 · 第 ${r.interval_stage + 1} 轮`}
+                    />
+                  </List.Item>
+                )}
+              />
+            )}
+          </Card>
+
+          <Card title="今日日程" size="small" className="gm-card" style={{ marginTop: 14 }} loading={isLoading}>
+            {(d?.events_today.length ?? 0) === 0 ? (
+              <EmptyHint text="今天暂无日程安排" />
+            ) : (
+              <Timeline
+                items={(d?.events_today ?? []).map((e) => ({
+                  children: (
+                    <div>
+                      <b style={{ fontSize: 13 }}>{e.title}</b>
+                      <div style={{ color: "#999", fontSize: 12 }}>
+                        {e.all_day ? "全天" : new Date(e.start_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+                        {e.source === "parse" && <Tag style={{ marginLeft: 8 }} color="purple">来自解析</Tag>}
+                      </div>
+                    </div>
+                  ),
+                }))}
+              />
+            )}
           </Card>
         </Col>
       </Row>

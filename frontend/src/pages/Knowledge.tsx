@@ -276,43 +276,53 @@ export default function Knowledge() {
         <div className="page-subtitle">沉淀每一份输入：视频、文档、网页与订阅，均可检索、提问与复习</div>
       </div>
 
-      <Card size="small" className="gm-card" style={{ marginBottom: 14 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <Segmented
-            value={searchMode}
-            onChange={(v) => {
-              setSearchMode(v as "keyword" | "semantic");
-              setQ("");
-              setSemanticHits(null);
-            }}
-            options={[
-              { value: "keyword", label: "关键词" },
-              { value: "semantic", label: "语义" },
-            ]}
-          />
-          <Input.Search
-            placeholder={searchMode === "semantic" ? "按含义查找相关笔记，如「如何安排复习」" : "关键词全文检索"}
-            style={{ width: 360 }}
-            allowClear
-            enterButton
-            loading={semanticLoading}
-            onSearch={onSearch}
-          />
-          <Select allowClear placeholder="按标签筛选" style={{ width: 150 }} value={tag} onChange={setTag}
-            options={tags.map((t) => ({ value: t.name, label: `${t.name} (${t.count})` }))} />
-          <div style={{ flex: 1 }} />
-          <Button icon={<QuestionCircleOutlined />} onClick={() => setAskOpen(true)}>
-            AI 问答
-          </Button>
-          <Button onClick={openGraph}>知识图谱</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
-            新建笔记
-          </Button>
-          <Button icon={<DownloadOutlined />} href={exportAllNotesUrl()}>
-            导出全部
-          </Button>
-        </div>
-      </Card>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          flexWrap: "wrap",
+          padding: "10px 14px",
+          background: "#fff",
+          borderRadius: 10,
+          border: "1px solid #eef0f6",
+          marginBottom: 14,
+        }}
+      >
+        <Segmented
+          value={searchMode}
+          onChange={(v) => {
+            setSearchMode(v as "keyword" | "semantic");
+            setQ("");
+            setSemanticHits(null);
+          }}
+          options={[
+            { value: "keyword", label: "关键词" },
+            { value: "semantic", label: "语义" },
+          ]}
+        />
+        <Input.Search
+          placeholder={searchMode === "semantic" ? "按含义查找相关笔记，如「如何安排复习」" : "关键词全文检索"}
+          style={{ width: 360 }}
+          allowClear
+          enterButton
+          loading={semanticLoading}
+          onSearch={onSearch}
+        />
+        <Select allowClear placeholder="按标签筛选" style={{ width: 150 }} value={tag} onChange={setTag}
+          options={tags.map((t) => ({ value: t.name, label: `${t.name} (${t.count})` }))} />
+        <div style={{ flex: 1 }} />
+        <Button icon={<QuestionCircleOutlined />} onClick={() => setAskOpen(true)}>
+          AI 问答
+        </Button>
+        <Button onClick={openGraph}>知识图谱</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+          新建笔记
+        </Button>
+        <Button icon={<DownloadOutlined />} href={exportAllNotesUrl()}>
+          导出全部
+        </Button>
+      </div>
 
       {searchMode === "semantic" ? (
         semanticHits === null ? (

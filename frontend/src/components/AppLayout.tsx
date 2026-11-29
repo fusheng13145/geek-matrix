@@ -24,25 +24,23 @@ export function AppLayout() {
 
   return (
     <Layout style={{ minHeight: "100%" }}>
-      <Layout.Sider width={208} style={{ background: "linear-gradient(180deg, #1c2340 0%, #232b52 100%)" }}>
+      <Layout.Sider theme="light" width={200} style={{ borderRight: "1px solid #eef0f6" }}>
         <div className="brand-block">
           <div className="brand-logo">GM</div>
           <div>
-            <div className="brand-name">极客矩阵</div>
+            <div className="brand-name" style={{ color: "#232842" }}>
+              极客矩阵
+            </div>
             <div className="brand-sub">个人知识工作台</div>
           </div>
         </div>
         <Menu
-          theme="dark"
           mode="inline"
           selectedKeys={[location.pathname]}
           items={ITEMS}
           onClick={({ key }) => navigate(key)}
-          style={{ background: "transparent", borderInlineEnd: "none", paddingInline: 8 }}
+          style={{ borderInlineEnd: "none", paddingInline: 8 }}
         />
-        <div style={{ position: "absolute", bottom: 14, width: "100%", textAlign: "center", color: "#5a63a0", fontSize: 11 }}>
-          极客矩阵 v0.1 · 本地优先
-        </div>
       </Layout.Sider>
       <Layout.Content style={{ padding: "22px 28px", overflow: "auto" }}>
         <div className="page">

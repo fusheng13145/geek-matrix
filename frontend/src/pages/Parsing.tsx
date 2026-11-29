@@ -173,7 +173,7 @@ export default function Parsing() {
   });
 
   return (
-    <div style={{ maxWidth: 860 }}>
+    <div style={{ maxWidth: 980 }}>
       <div style={{ marginBottom: 16 }}>
         <div className="page-title">视频知识解析</div>
         <div className="page-subtitle">视频 / 音频 / 文档 一键导入，AI 自动提炼结构化知识笔记</div>
@@ -226,6 +226,7 @@ export default function Parsing() {
       >
         {jobs.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无解析任务" />}
         <List
+          size="small"
           dataSource={jobs}
           renderItem={(j) => (
             <div
@@ -238,11 +239,14 @@ export default function Parsing() {
               style={{ cursor: "pointer" }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontWeight: 600 }}>{j.title || "(未命名)"}</span>
+                <span style={{ fontWeight: 600, fontSize: 14 }}>{j.title || "(未命名)"}</span>
                 <Tag>{SOURCE_LABEL[j.source_type] ?? j.source_type}</Tag>
                 <div style={{ flex: 1 }} />
-                <span style={{ color: "#999", fontSize: 12 }}>{new Date(j.created_at).toLocaleString("zh-CN")}</span>
                 <Tag color={STATUS_COLORS[j.status]}>{j.status}</Tag>
+              </div>
+              <div style={{ color: "#999", fontSize: 12, marginTop: 2 }}>
+                {new Date(j.created_at).toLocaleString("zh-CN")}
+                {j.error_msg ? ` · ${j.error_msg.slice(0, 60)}` : ""}
               </div>
             </div>
           )}
