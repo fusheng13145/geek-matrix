@@ -10,6 +10,7 @@ export interface Todo {
   source: string;
   source_ref: string;
   project_id: string | null;
+  repeat: string;
   completed_at: string | null;
   created_at: string;
   updated_at: string;

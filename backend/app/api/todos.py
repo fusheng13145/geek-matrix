@@ -1,6 +1,6 @@
 """待办清单 API。"""
 
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
@@ -76,6 +76,27 @@ async def update_todo(db: SessionDep, ctx: UserDep, todo_id: str, data: TodoUpda
         setattr(todo, k, v)
     await db.commit()
     await db.refresh(todo)
+
+    # 循环任务：完成后自动生成下一期（保留项目/优先级/循环规则）
+    if payload.get("status") == "done" and todo.repeat in ("daily", "weekly"):
+        step = timedelta(days=1) if todo.repeat == "daily" else timedelta(weeks=1)
+        base = todo.due_at or todo.completed_at or datetime.now()
+        next_todo = Todo(
+            user_id=todo.user_id,
+            title=todo.title,
+            description=todo.description,
+            priority=todo.priority,
+            status="pending",
+            due_at=base + step,
+            source=todo.source,
+            source_ref=todo.source_ref,
+            project_id=todo.project_id,
+            repeat=todo.repeat,
+        )
+        db.add(next_todo)
+        await db.commit()
+        await db.refresh(todo)
+
     return _out(todo)
 
 

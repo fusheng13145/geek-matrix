@@ -54,12 +54,13 @@ export default function Todos() {
     onSuccess: invalidate,
   });
 
-  async function submit(values: { title: string; priority?: string; due_at?: Dayjs; project_id?: string }) {
+  async function submit(values: { title: string; priority?: string; due_at?: Dayjs; project_id?: string; repeat?: string }) {
     await createMut.mutateAsync({
       title: values.title,
       priority: values.priority ?? "medium",
       due_at: values.due_at ? values.due_at.toISOString() : null,
       project_id: values.project_id || null,
+      repeat: values.repeat || "none",
     });
   }
 
@@ -92,8 +93,18 @@ export default function Todos() {
             <Select
               allowClear
               placeholder="所属项目"
-              style={{ width: 160 }}
+              style={{ width: 150 }}
               options={projects.map((pj) => ({ value: pj.id, label: pj.name }))}
+            />
+          </Form.Item>
+          <Form.Item name="repeat" initialValue="none">
+            <Select
+              style={{ width: 120 }}
+              options={[
+                { value: "none", label: "不循环" },
+                { value: "daily", label: "每天" },
+                { value: "weekly", label: "每周" },
+              ]}
             />
           </Form.Item>
           <Form.Item>
@@ -191,6 +202,11 @@ export default function Todos() {
                 {t.project_id && (
                   <Tag style={{ marginLeft: 4 }} color="geekblue">
                     {projects.find((pj) => pj.id === t.project_id)?.name ?? "项目"}
+                  </Tag>
+                )}
+                {t.repeat && t.repeat !== "none" && (
+                  <Tag style={{ marginLeft: 4 }} color="cyan">
+                    {t.repeat === "daily" ? "每天" : "每周"}
                   </Tag>
                 )}
               </div>

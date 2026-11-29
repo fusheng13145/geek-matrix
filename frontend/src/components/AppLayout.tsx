@@ -6,6 +6,7 @@ import {
   DownloadOutlined,
   HomeOutlined,
   AppstoreOutlined,
+  BarChartOutlined,
   SettingOutlined,
 } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -22,6 +23,7 @@ const ITEMS = [
   { key: "/projects", icon: <AppstoreOutlined />, label: "项目管理" },
   { key: "/todos", icon: <CheckSquareOutlined />, label: "待办清单" },
   { key: "/schedule", icon: <CalendarOutlined />, label: "日程管理" },
+  { key: "/stats", icon: <BarChartOutlined />, label: "数据统计" },
   { key: "/settings", icon: <SettingOutlined />, label: "设置" },
 ];
 
@@ -31,12 +33,18 @@ export function AppLayout() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { mode, toggle } = useThemeMode();
 
-  // Ctrl+K 全局命令面板
+  // Ctrl+K 全局命令面板 + Alt+数字快捷切页
   useState(() => {
+    const pageKeys = ["/", "/parsing", "/knowledge", "/projects", "/todos", "/schedule", "/stats"];
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
+        return;
+      }
+      if (e.altKey && /^[1-7]$/.test(e.key)) {
+        e.preventDefault();
+        navigate(pageKeys[Number(e.key) - 1]);
       }
     };
     window.addEventListener("keydown", handler);

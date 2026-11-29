@@ -92,6 +92,7 @@ export const createTodo = (body: {
   priority?: string;
   due_at?: string | null;
   project_id?: string | null;
+  repeat?: string;
 }) => request<import("./types").Todo>("/todos", json(body));
 export const updateTodo = (
   id: string,

@@ -33,6 +33,8 @@ class Todo(Base, PkMixin, TimestampMixin, UserMixin, SoftDeleteMixin):
     project_id: Mapped[str | None] = mapped_column(
         String(36), nullable=True, index=True
     )
+    # 循环规则：none 不循环 / daily 每天 / weekly 每周（完成后自动续期）
+    repeat: Mapped[str] = mapped_column(String(20), default="none")
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     __table_args__ = (Index("ix_todos_status_due", "status", "due_at"),)
