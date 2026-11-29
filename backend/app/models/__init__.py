@@ -5,6 +5,7 @@ from app.models.note import KnowledgePoint, Note, NoteTag, Tag
 from app.models.plugin import PluginConfig, PluginInvocation
 from app.models.smart import Flashcard, NoteChunk, ReviewItem
 from app.models.todo import Todo
+from app.models.user import User
 
 __all__ = [
     "Base",
@@ -21,4 +22,5 @@ __all__ = [
     "ReviewItem",
     "Tag",
     "Todo",
+    "User",
 ]

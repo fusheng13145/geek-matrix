@@ -16,7 +16,7 @@ import {
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs, { Dayjs } from "dayjs";
-import { createEvent, deleteEvent, listEvents, updateEvent } from "../api";
+import { createEvent, deleteEvent, icsUrl, listEvents, updateEvent } from "../api";
 import type { Event } from "../api/types";
 
 export default function Schedule() {
@@ -135,6 +135,9 @@ export default function Schedule() {
               >
                 今天
               </Button>
+              <Typography.Link href={icsUrl()} download="geek-matrix.ics" style={{ fontSize: 12 }}>
+                订阅 / 导出 .ics
+              </Typography.Link>
             </Space>
           }
           loading={isLoading}

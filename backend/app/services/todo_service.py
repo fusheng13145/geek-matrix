@@ -16,10 +16,11 @@ async def create_todo_internal(
     source: str = "manual",
     source_ref: str = "",
     priority: str = "medium",
+    user_id: str = DEFAULT_USER_ID,
 ) -> Todo:
-    """内部创建入口（阶段四复习联动自动生成待办时复用）。"""
+    """内部创建入口（复习联动等自动生成场景复用）。"""
     todo = Todo(
-        user_id=DEFAULT_USER_ID,
+        user_id=user_id,
         title=title,
         description=description,
         due_at=due_at,

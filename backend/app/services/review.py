@@ -67,7 +67,7 @@ async def ensure_for_note(session: AsyncSession, note) -> int:  # noqa: ANN001
     return created
 
 
-async def due_reviews(session: AsyncSession, today: date | None = None) -> list[dict]:
+async def due_reviews(session: AsyncSession, today: date | None = None, user_id: str | None = None) -> list[dict]:
     """到期复习项（含笔记/知识点标题），并自动生成复习待办（幂等）。"""
     today = today or date.today()
     stmt = (
@@ -78,6 +78,8 @@ async def due_reviews(session: AsyncSession, today: date | None = None) -> list[
         .order_by(ReviewItem.due_date)
         .limit(50)
     )
+    if user_id:
+        stmt = stmt.where(ReviewItem.user_id == user_id)
     rows = (await session.execute(stmt)).all()
 
     items: list[dict] = []
@@ -92,6 +94,7 @@ async def due_reviews(session: AsyncSession, today: date | None = None) -> list[
         if todo is None:
             todo = await create_todo_internal(
                 session,
+                user_id=item.user_id or DEFAULT_USER_ID,
                 title=f"复习：{kp.title or note.title}",
                 description=f"来自笔记「{note.title}」（第 {item.interval_stage + 1} 轮，"
                 f"间隔 {EBBINGHAUS_INTERVALS[min(item.interval_stage, len(EBBINGHAUS_INTERVALS) - 1)]} 天）",

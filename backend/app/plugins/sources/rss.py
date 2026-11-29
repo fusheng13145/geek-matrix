@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 RSS_HINT_RE = re.compile(r"(\.xml$|/feed|/rss|/atom|format=rss|format=atom|\bfeed=?|\brss=?)", re.IGNORECASE)
 
+AudioUrlRe = re.compile(r"^https?://\S+\.(mp3|m4a|aac|wav|ogg|opus)(\?\S*)?$", re.IGNORECASE)
+
 
 class RssError(RuntimeError):
     pass
@@ -50,7 +52,25 @@ class RssSourcePlugin(BaseContentSourcePlugin):
         entries: list[dict] = []
         for entry in feed.entries[:max(1, max_entries)]:
             link = (entry.get("link") or "").strip()
-            if not link:
+            # 播客音频：优先 enclosure，其次 media_content
+            audio_url = ""
+            for enclosure in entry.get("enclosures", []) or []:
+                if (enclosure.get("type") or "").startswith("audio") or AudioUrlRe.match(
+                    enclosure.get("href") or ""
+                ):
+                    audio_url = enclosure.get("href") or ""
+                    break
+            if not audio_url:
+                for media in entry.get("media_content", []) or []:
+                    if (media.get("type") or "").startswith("audio") or AudioUrlRe.match(
+                        media.get("url") or ""
+                    ):
+                        audio_url = media.get("url") or ""
+                        break
+
+            # 有音频用音频地址（播客链路），否则用文章页（剪藏链路）
+            target = audio_url or link
+            if not target:
                 continue
             published = entry.get("published_parsed") or entry.get("updated_parsed")
             published_dt = (
@@ -62,9 +82,10 @@ class RssSourcePlugin(BaseContentSourcePlugin):
             )
             entries.append(
                 {
-                    "url": link,
+                    "url": target,
                     "title": (entry.get("title") or link)[:300],
                     "published_at": published_dt.isoformat() if published_dt else None,
+                    "kind": "podcast" if audio_url else "webclip",
                 }
             )
         return entries

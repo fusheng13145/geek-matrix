@@ -20,14 +20,14 @@ def _norm_tag(name: str) -> str:
     return re.sub(r"[\s#\-_·、]+", "", name).lower()
 
 
-async def ensure_tags(session: AsyncSession, names: list[str]) -> list[Tag]:
+async def ensure_tags(session: AsyncSession, names: list[str], user_id: str = DEFAULT_USER_ID) -> list[Tag]:
     """按名称获取或创建标签；自动对齐现有标签体系。
 
     对齐规则：规范化后完全一致直接复用；否则做双向包含匹配
     （如「python 编程」↔ 已有「python」），避免同义标签碎片化。
     """
     existing_rows = (
-        await session.execute(select(Tag).where(Tag.user_id == DEFAULT_USER_ID))
+        await session.execute(select(Tag).where(Tag.user_id == user_id))
     ).scalars().all()
     norm_map: dict[str, Tag] = {_norm_tag(t.name): t for t in existing_rows if _norm_tag(t.name)}
 
@@ -47,7 +47,7 @@ async def ensure_tags(session: AsyncSession, names: list[str]) -> list[Tag]:
                     tag = candidate
                     break
         if tag is None:
-            tag = Tag(user_id=DEFAULT_USER_ID, name=name)
+            tag = Tag(user_id=user_id, name=name)
             session.add(tag)
             await session.flush()
             norm_map[key] = tag
@@ -75,8 +75,8 @@ async def _reload_note(session: AsyncSession, note_id: str) -> Note:
     return note
 
 
-async def create_note(session: AsyncSession, data: NoteCreate, **source_fields) -> Note:
-    note = Note(user_id=DEFAULT_USER_ID, title=data.title, content=data.content, **source_fields)
+async def create_note(session: AsyncSession, data: NoteCreate, user_id: str = DEFAULT_USER_ID, **source_fields) -> Note:
+    note = Note(user_id=user_id, title=data.title, content=data.content, **source_fields)
     note.knowledge_points = []
     session.add(note)
     await session.flush()
@@ -127,8 +127,11 @@ async def list_notes(
     tag: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    user_id: str | None = None,
 ) -> list[Note]:
     stmt = select(Note)
+    if user_id:
+        stmt = stmt.where(Note.user_id == user_id)
     if status:
         stmt = stmt.where(Note.status == status)
     if tag:
@@ -169,8 +172,10 @@ async def search_notes(session: AsyncSession, query: str, limit: int = 30) -> li
     return hits
 
 
-async def count_notes(session: AsyncSession, status: str | None = None) -> int:
+async def count_notes(session: AsyncSession, status: str | None = None, user_id: str | None = None) -> int:
     stmt = select(func.count(Note.id))
+    if user_id:
+        stmt = stmt.where(Note.user_id == user_id)
     if status:
         stmt = stmt.where(Note.status == status)
     return (await session.execute(stmt)).scalar_one()

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      body { width: 300px; font: 13px/1.6 system-ui, sans-serif; margin: 0; padding: 12px; }
+      h3 { margin: 0 0 8px; }
+      label { display: block; color: #666; margin-top: 8px; }
+      input { width: 100%; box-sizing: border-box; padding: 6px 8px; margin-top: 2px; }
+      button { margin-top: 12px; width: 100%; padding: 8px; background: #4f6ef2; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+      #status { margin-top: 8px; color: #666; min-height: 18px; }
+      .ok { color: #2e7d32; } .err { color: #c62828; }
+    </style>
+  </head>
+  <body>
+    <h3>极客矩阵 · 一键收集</h3>
+    <label>服务地址
+      <input id="server" placeholder="http://127.0.0.1:8000" />
+    </label>
+    <label>访问令牌（单用户模式可留空）
+      <input id="token" placeholder="Bearer token（可选）" />
+    </label>
+    <button id="save">保存并导入当前页面</button>
+    <div id="status"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -33,6 +33,7 @@ import {
   exportAllNotesUrl,
   exportNoteUrl,
   generateFlashcards,
+  getGraph,
   getMindmap,
   getNote,
   listFlashcards,
@@ -44,6 +45,7 @@ import {
   updateNote,
   type NoteListParams,
 } from "../api";
+import { ForceGraph, type GraphNode } from "../components/ForceGraph";
 import type {
   AskResult,
   FlashcardItem,
@@ -92,6 +94,11 @@ export default function Knowledge() {
   const [askQuestion, setAskQuestion] = useState("");
   const [askResult, setAskResult] = useState<AskResult | null>(null);
   const [asking, setAsking] = useState(false);
+
+  // 知识图谱
+  const [graphOpen, setGraphOpen] = useState(false);
+  const [graphData, setGraphData] = useState<{ nodes: GraphNode[]; edges: { source: string; target: string }[] } | null>(null);
+  const [graphLoading, setGraphLoading] = useState(false);
 
   // 闪卡 / 导图 / 朗读 / 翻译
   const [mindmap, setMindmap] = useState<MindmapData | null>(null);
@@ -201,6 +208,16 @@ export default function Knowledge() {
     }
   }
 
+  async function openGraph() {
+    setGraphOpen(true);
+    setGraphLoading(true);
+    try {
+      setGraphData(await getGraph(80));
+    } finally {
+      setGraphLoading(false);
+    }
+  }
+
   async function genCards() {
     if (!openId) return;
     setCardsLoading(true);
@@ -283,6 +300,7 @@ export default function Knowledge() {
         <Button icon={<QuestionCircleOutlined />} onClick={() => setAskOpen(true)}>
           AI 问答
         </Button>
+        <Button onClick={openGraph}>知识图谱</Button>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
           新建笔记
         </Button>
@@ -386,6 +404,43 @@ export default function Knowledge() {
               </Card>
             )}
           </div>
+        )}
+      </Drawer>
+
+      {/* 知识图谱抽屉 */}
+      <Drawer
+        title="知识图谱（笔记 ↔ 标签）"
+        width={780}
+        open={graphOpen}
+        onClose={() => setGraphOpen(false)}
+        destroyOnClose
+      >
+        {graphLoading ? (
+          <div style={{ textAlign: "center", padding: 40 }}>
+            <Spin />
+          </div>
+        ) : graphData && graphData.nodes.length > 0 ? (
+          <>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              紫色为标签（大小 = 关联笔记数），蓝色为笔记；点击笔记节点可打开详情。
+            </Typography.Text>
+            <div style={{ marginTop: 8 }}>
+              <ForceGraph
+                nodes={graphData.nodes}
+                edges={graphData.edges}
+                width={700}
+                height={520}
+                onNodeClick={(node) => {
+                  if (node.type === "note") {
+                    setGraphOpen(false);
+                    void openDetail(node.id);
+                  }
+                }}
+              />
+            </div>
+          </>
+        ) : (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有可展示的笔记与标签" />
         )}
       </Drawer>
 

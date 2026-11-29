@@ -9,7 +9,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from app.api.deps import SessionDep
+from app.api.deps import SessionDep, UserDep
 from app.models.note import Note, NoteTag, Tag
 from app.models.smart import Flashcard
 from app.plugins.ai.flashcards import FlashcardPlugin
@@ -28,7 +28,7 @@ class TranslateReq(BaseModel):
 
 @router.get("", response_model=list[SearchHit] | list[NoteSummary])
 async def list_notes(
-    db: SessionDep,
+    db: SessionDep, ctx: UserDep,
     q: str | None = None,
     status: str | None = None,
     tag: str | None = None,
@@ -38,7 +38,7 @@ async def list_notes(
     """q 有值时走全文检索（返回带片段），否则按条件列出笔记。"""
     if q:
         return await note_service.search_notes(db, q, limit=limit)
-    notes = await note_service.list_notes(db, status=status, tag=tag, limit=limit, offset=offset)
+    notes = await note_service.list_notes(db, status=status, tag=tag, limit=limit, offset=offset, user_id=ctx.user_id)
     return [NoteSummary.from_note(n) for n in notes]
 
 
@@ -64,8 +64,8 @@ async def get_note(db: SessionDep, note_id: str):
 
 
 @router.post("", response_model=NoteDetailOut)
-async def create_note(db: SessionDep, data: NoteCreate):
-    note = await note_service.create_note(db, data)
+async def create_note(db: SessionDep, ctx: UserDep, data: NoteCreate):
+    note = await note_service.create_note(db, data, user_id=ctx.user_id)
     await db.refresh(note)
     return NoteDetailOut.from_note(note)
 

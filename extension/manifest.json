@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "极客矩阵 · 一键收集",
+  "version": "1.0.0",
+  "description": "把当前网页/视频链接一键导入极客矩阵个人工作台（网页剪藏、抖音/B站、RSS 均可）",
+  "permissions": ["contextMenus", "storage", "activeTab", "notifications"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "导入极客矩阵" },
+  "icons": { "128": "icon.png" }
+}

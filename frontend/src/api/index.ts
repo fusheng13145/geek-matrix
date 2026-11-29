@@ -2,11 +2,21 @@
 
 const BASE = "/api";
 
+export function getToken(): string {
+  return localStorage.getItem("gm_token") || "";
+}
+export function setToken(token: string) {
+  if (token) localStorage.setItem("gm_token", token);
+  else localStorage.removeItem("gm_token");
+}
+
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const resp = await fetch(`${BASE}${path}`, {
-    headers: options.body instanceof FormData ? undefined : { "Content-Type": "application/json" },
-    ...options,
-  });
+  const headers: Record<string, string> = {
+    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+  };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const resp = await fetch(`${BASE}${path}`, { headers, ...options });
   if (!resp.ok) {
     let detail = `请求失败（${resp.status}）`;
     try {
@@ -15,6 +25,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     } catch {
       /* keep default */
     }
+    if (resp.status === 401) setToken(""); // 过期令牌清理，提示重新登录
     throw new Error(detail);
   }
   if (resp.status === 204) return undefined as T;
@@ -22,6 +33,26 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 }
 
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+
+// ---------- 认证 ----------
+export const authStatus = () => request<{ auth_enabled: boolean }>("/auth/status");
+export const login = (username: string, password: string) =>
+  request<{ id: string; username: string; access_token: string }>("/auth/login", json({ username, password }));
+export const registerUser = (username: string, password: string, display_name?: string) =>
+  request<{ id: string; username: string; access_token: string }>("/auth/register", json({ username, password, display_name }));
+export const getMe = () => request<{ id: string; username: string; display_name: string }>("/auth/me");
+export const logout = () => setToken("");
+
+// ---------- 知识图谱 ----------
+export const getGraph = (maxNotes = 60) =>
+  request<{
+    nodes: { id: string; label: string; type: string; size?: number; status?: string }[];
+    edges: { source: string; target: string }[];
+  }>(`/graph?max_notes=${maxNotes}`);
+
+// ---------- WebDAV 备份 / ICS ----------
+export const webdavBackup = () => request<{ uploaded: string[]; errors: string[]; notes: number }>("/sync/backup", { method: "POST" });
+export const icsUrl = () => `${BASE}/events/export.ics`;
 
 // ---------- 仪表盘 ----------
 export const getDashboard = () => request<import("./types").DashboardData>("/dashboard");

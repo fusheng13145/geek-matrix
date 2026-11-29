@@ -5,8 +5,7 @@ from datetime import datetime, time
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from app.api.deps import SessionDep
-from app.core.config import DEFAULT_USER_ID
+from app.api.deps import SessionDep, UserDep
 from app.models.event import Event
 from app.models.todo import Todo
 from app.schemas.event import EventOut
@@ -19,7 +18,7 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 
 @router.get("")
-async def dashboard(db: SessionDep):
+async def dashboard(db: SessionDep, ctx: UserDep):
     now = datetime.now()
     today_start = datetime.combine(now.date(), time.min)
     today_end = datetime.combine(now.date(), time.max)
@@ -27,7 +26,7 @@ async def dashboard(db: SessionDep):
     todos = (
         await db.execute(
             select(Todo)
-            .where(Todo.user_id == DEFAULT_USER_ID, Todo.status == "pending",
+            .where(Todo.user_id == ctx.user_id, Todo.status == "pending",
                    Todo.due_at.isnot(None), Todo.due_at <= today_end)
             .order_by(Todo.due_at)
             .limit(20)
@@ -37,19 +36,19 @@ async def dashboard(db: SessionDep):
     events = (
         await db.execute(
             select(Event)
-            .where(Event.user_id == DEFAULT_USER_ID, Event.start_at >= today_start, Event.start_at <= today_end)
+            .where(Event.user_id == ctx.user_id, Event.start_at >= today_start, Event.start_at <= today_end)
             .order_by(Event.start_at)
             .limit(20)
         )
     ).scalars().all()
 
-    recent_notes = await note_service.list_notes(db, limit=5)
-    recent_jobs = await parse_service.list_parse_jobs(db, limit=5)
+    recent_notes = await note_service.list_notes(db, limit=5, user_id=ctx.user_id)
+    recent_jobs = await parse_service.list_parse_jobs(db, limit=5, user_id=ctx.user_id)
 
     # 今日到期复习项（含自动生成 review 待办）
     from app.services import review as review_service
 
-    reviews_due = await review_service.due_reviews(db, now.date())
+    reviews_due = await review_service.due_reviews(db, now.date(), user_id=ctx.user_id)
 
     return {
         "date": now.date().isoformat(),
@@ -57,6 +56,6 @@ async def dashboard(db: SessionDep):
         "events_today": [EventOut.model_validate(e) for e in events],
         "recent_notes": [NoteSummary.from_note(n) for n in recent_notes],
         "recent_jobs": [ParseJobOut.model_validate(j) for j in recent_jobs],
-        "note_count": await note_service.count_notes(db),
+        "note_count": await note_service.count_notes(db, user_id=ctx.user_id),
         "reviews_due": reviews_due,
     }

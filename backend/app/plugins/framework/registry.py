@@ -59,7 +59,25 @@ def _default_plugins() -> list[dict]:
             "plugin_id": "source.rss",
             "name": "RSS 订阅",
             "plugin_type": "source",
-            "config": {"max_entries": 10},
+            "config": {"max_entries": 10, "podcast_audio": True},
+        },
+        {
+            "plugin_id": "source.podcast",
+            "name": "播客音频导入",
+            "plugin_type": "source",
+            "config": {"max_filesize_mb": 300},
+        },
+        {
+            "plugin_id": "tool.bark",
+            "name": "消息推送（Bark）",
+            "plugin_type": "tool",
+            "config": {"server": "https://api.day.app", "device_key": "", "notify_on_complete": True},
+        },
+        {
+            "plugin_id": "tool.webdav",
+            "name": "WebDAV 备份",
+            "plugin_type": "tool",
+            "config": {"url": "", "username": "", "password": "", "remote_dir": "geek-matrix"},
         },
         {
             "plugin_id": "ai.llm",
@@ -174,8 +192,9 @@ class PluginRegistry:
     def _scan_and_instantiate(self) -> None:
         import app.plugins.ai as ai_pkg
         import app.plugins.sources as sources_pkg
+        import app.plugins.tools as tools_pkg
 
-        for pkg in (sources_pkg, ai_pkg):
+        for pkg in (sources_pkg, ai_pkg, tools_pkg):
             for mod_info in pkgutil.iter_modules(pkg.__path__):
                 module = importlib.import_module(f"{pkg.__name__}.{mod_info.name}")
                 for _, obj in inspect.getmembers(module, inspect.isclass):
@@ -190,7 +209,11 @@ class PluginRegistry:
                             self._names.setdefault(inst.plugin_id, inst.plugin_name)
                             self._types.setdefault(
                                 inst.plugin_id,
-                                "source" if isinstance(inst, BaseContentSourcePlugin) else "ai",
+                                "source"
+                                if isinstance(inst, BaseContentSourcePlugin)
+                                else "tool"
+                                if isinstance(inst, BaseToolPlugin)
+                                else "ai",
                             )
                         except Exception:  # noqa: BLE001 插件实例化失败不影响核心
                             logger.exception("插件实例化失败：%s", obj.__name__)

@@ -272,6 +272,20 @@ async def run_parse_job(parse_job_id: str) -> None:
         pj.finished_at = datetime.now()
         await session.commit()
 
+    # ---- 消息推送（可选工具插件，失败不影响主流程）----
+    try:
+        if registry.is_enabled("tool.bark") and bool(
+            registry.get_config("tool.bark").get("notify_on_complete", True)
+        ):
+            bark = registry.instance("tool.bark")
+            if bark is not None:
+                await track_plugin_call(
+                    "tool.bark",
+                    lambda: bark.run({"title": "解析完成", "body": f"「{meta.get('title', '')}」已生成笔记"}),
+                )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Bark 推送失败（忽略）：%s", exc)
+
     logger.info("解析任务完成：%s", parse_job_id)
 
 

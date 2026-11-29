@@ -1,7 +1,19 @@
 import { useState } from "react";
 import { App, Button, Card, Form, Input, Space, Spin, Switch, Table, Tag, Typography } from "antd";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getSystemStatus, listSettings, pluginStats, updateSettings } from "../api";
+import {
+  authStatus,
+  getMe,
+  getSystemStatus,
+  getToken,
+  listSettings,
+  login,
+  logout,
+  pluginStats,
+  setToken,
+  updateSettings,
+  webdavBackup,
+} from "../api";
 import type { PluginConfig, PluginStats, SystemStatus } from "../api/types";
 
 const TYPE_COLORS: Record<string, string> = { source: "blue", ai: "purple", tool: "green" };
@@ -19,6 +31,31 @@ export default function Settings() {
   const { data: system } = useQuery({ queryKey: ["systemStatus"], queryFn: getSystemStatus, refetchInterval: 30000 });
   const { data: plugins = [], isLoading } = useQuery({ queryKey: ["settings"], queryFn: listSettings });
   const { data: stats = [] } = useQuery({ queryKey: ["pluginStats"], queryFn: pluginStats, refetchInterval: 30000 });
+  const { data: auth, refetch: refetchAuth } = useQuery({ queryKey: ["authStatus"], queryFn: authStatus });
+  const { data: me, refetch: refetchMe } = useQuery({ queryKey: ["me"], queryFn: getMe });
+  const [loginForm] = Form.useForm();
+  const [hasToken, setHasToken] = useState(!!getToken());
+
+  const loginMut = useMutation({
+    mutationFn: (v: { username: string; password: string }) => login(v.username, v.password),
+    onSuccess: (res) => {
+      setToken(res.access_token);
+      setHasToken(true);
+      message.success(`已登录：${res.username}`);
+      refetchMe();
+      qc.invalidateQueries();
+    },
+    onError: (e: Error) => message.error(e.message),
+  });
+
+  const backupMut = useMutation({
+    mutationFn: webdavBackup,
+    onSuccess: (res) =>
+      message.success(
+        `备份完成：${res.notes} 篇笔记 → ${res.uploaded.join("、")}${res.errors.length ? `（警告：${res.errors[0]}）` : ""}`,
+      ),
+    onError: (e: Error) => message.error(e.message),
+  });
 
   const updateMut = useMutation({
     mutationFn: ({ pluginId, body }: { pluginId: string; body: { enabled?: boolean; config?: Record<string, unknown> } }) =>
@@ -76,6 +113,60 @@ export default function Settings() {
         ) : (
           <Spin />
         )}
+      </Card>
+
+      <Card title="账户与备份" size="small" style={{ marginBottom: 16 }}>
+        {auth?.auth_enabled ? (
+          hasToken ? (
+            <Space direction="vertical">
+              <span>
+                当前用户：<Typography.Text code>{me?.username ?? "…"}</Typography.Text>
+              </span>
+              <Button
+                size="small"
+                onClick={() => {
+                  logout();
+                  setHasToken(false);
+                  refetchAuth();
+                  refetchMe();
+                  qc.invalidateQueries();
+                }}
+              >
+                退出登录
+              </Button>
+            </Space>
+          ) : (
+            <Form
+              form={loginForm}
+              layout="inline"
+              onFinish={(v) => loginMut.mutate({ username: v.username, password: v.password })}
+            >
+              <Form.Item name="username" rules={[{ required: true, message: "用户名" }]}>
+                <Input placeholder="用户名" style={{ width: 140 }} />
+              </Form.Item>
+              <Form.Item name="password" rules={[{ required: true, message: "密码" }]}>
+                <Input.Password placeholder="密码" style={{ width: 140 }} />
+              </Form.Item>
+              <Form.Item>
+                <Button type="primary" htmlType="submit" loading={loginMut.isPending}>
+                  登录
+                </Button>
+              </Form.Item>
+            </Form>
+          )
+        ) : (
+          <Typography.Text type="secondary">
+            本机单用户模式（AUTH_ENABLED=false），数据归属于默认用户，无需登录。
+          </Typography.Text>
+        )}
+        <div style={{ marginTop: 12 }}>
+          <Button size="small" onClick={() => backupMut.mutate()} loading={backupMut.isPending}>
+            立即备份到 WebDAV
+          </Button>
+          <Typography.Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
+            在下方 tool.webdav 中配置网盘地址与账号（坚果云/群晖等均可）
+          </Typography.Text>
+        </div>
       </Card>
 
       <Typography.Title level={4}>插件调用统计</Typography.Title>

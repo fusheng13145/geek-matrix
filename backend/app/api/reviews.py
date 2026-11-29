@@ -5,7 +5,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.api.deps import SessionDep
+from app.api.deps import SessionDep, UserDep
 from app.services import review as review_service
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
@@ -16,9 +16,9 @@ class AnswerReq(BaseModel):
 
 
 @router.get("/due")
-async def due_reviews(db: SessionDep):
+async def due_reviews(db: SessionDep, ctx: UserDep):
     """今日到期复习项（自动生成复习待办，按艾宾浩斯曲线推进）。"""
-    return await review_service.due_reviews(db, date.today())
+    return await review_service.due_reviews(db, date.today(), user_id=ctx.user_id)
 
 
 @router.post("/{item_id}/answer")

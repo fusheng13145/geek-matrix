@@ -10,7 +10,7 @@ from fastapi import APIRouter, Header, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
-from app.api.deps import SessionDep
+from app.api.deps import SessionDep, UserDep
 from app.core.config import get_settings
 from app.models.todo import Todo
 from app.models.event import Event
@@ -44,7 +44,7 @@ def _sha256(file_path: Path) -> str:
 
 
 @router.post("/upload", response_model=ParseJobOut)
-async def upload_video(db: SessionDep, file: UploadFile):
+async def upload_video(db: SessionDep, ctx: UserDep, file: UploadFile):
     """上传本地视频/音频，创建解析任务并入队；同内容已完成任务直接返回其结果。"""
     settings = get_settings()
     original = Path(file.filename or "video.mp4")
@@ -89,13 +89,13 @@ async def upload_video(db: SessionDep, file: UploadFile):
         return out
 
     parse_job = await parse_service.create_local_video_job(
-        db, str(tmp_path), title=original.stem, content_hash=content_hash
+        db, str(tmp_path), title=original.stem, content_hash=content_hash, user_id=ctx.user_id
     )
     return ParseJobOut.model_validate(parse_job)
 
 
 @router.post("/import", response_model=ImportResp)
-async def import_url(db: SessionDep, data: ImportUrlReq):
+async def import_url(db: SessionDep, ctx: UserDep, data: ImportUrlReq):
     """链接导入：视频链接（抖音/B站）、网页剪藏、RSS 订阅（批量导入最新文章）。
 
     force_source 可强制指定内容源（如 feed 地址不含关键词时 force_source=rss）。
@@ -123,7 +123,9 @@ async def import_url(db: SessionDep, data: ImportUrlReq):
             if existing is not None:
                 skipped += 1
                 continue
-            job = await parse_service.create_url_job(db, entry["url"], "webclip")
+            job = await parse_service.create_url_job(
+                db, entry["url"], entry.get("kind", "webclip"), user_id=ctx.user_id, title=entry.get("title", "")
+            )
             jobs.append(ParseJobOut.model_validate(job))
         if not jobs:
             return ImportResp(jobs=[], message="订阅文章均已导入过")
@@ -141,7 +143,7 @@ async def import_url(db: SessionDep, data: ImportUrlReq):
         out.duplicate = True
         return ImportResp(jobs=[out], message="该链接已有导入记录，返回原有任务")
 
-    parse_job = await parse_service.create_url_job(db, target_url, plugin.plugin_id)
+    parse_job = await parse_service.create_url_job(db, target_url, plugin.plugin_id, user_id=ctx.user_id)
     return ImportResp(jobs=[ParseJobOut.model_validate(parse_job)], message="")
 
 
@@ -189,8 +191,8 @@ async def job_media(db: SessionDep, job_id: str, range_header: str | None = Head
 
 
 @router.get("/jobs", response_model=list[ParseJobOut])
-async def list_jobs(db: SessionDep, limit: int = 30):
-    jobs = await parse_service.list_parse_jobs(db, limit=limit)
+async def list_jobs(db: SessionDep, ctx: UserDep, limit: int = 30):
+    jobs = await parse_service.list_parse_jobs(db, limit=limit, user_id=ctx.user_id)
     return [ParseJobOut.model_validate(j) for j in jobs]
 
 

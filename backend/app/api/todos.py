@@ -5,8 +5,7 @@ from datetime import datetime, time
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
-from app.api.deps import SessionDep
-from app.core.config import DEFAULT_USER_ID
+from app.api.deps import SessionDep, UserDep
 from app.models.todo import Todo
 from app.schemas.common import OkResp
 from app.schemas.todo import TodoCreate, TodoOut, TodoUpdate
@@ -20,13 +19,13 @@ def _out(todo: Todo) -> TodoOut:
 
 @router.get("", response_model=list[TodoOut])
 async def list_todos(
-    db: SessionDep,
+    db: SessionDep, ctx: UserDep,
     status: str | None = None,
     priority: str | None = None,
     limit: int = 100,
     offset: int = 0,
 ):
-    stmt = select(Todo).where(Todo.user_id == DEFAULT_USER_ID)
+    stmt = select(Todo).where(Todo.user_id == ctx.user_id)
     if status:
         stmt = stmt.where(Todo.status == status)
     if priority:
@@ -37,14 +36,14 @@ async def list_todos(
 
 
 @router.get("/today", response_model=list[TodoOut])
-async def today_todos(db: SessionDep):
+async def today_todos(db: SessionDep, ctx: UserDep):
     """今日待办：未完成 且（今天到期 或 已逾期）。"""
     now = datetime.now()
     today_end = datetime.combine(now.date(), time.max)
     stmt = (
         select(Todo)
         .where(
-            Todo.user_id == DEFAULT_USER_ID,
+            Todo.user_id == ctx.user_id,
             Todo.status == "pending",
             Todo.due_at.isnot(None),
             Todo.due_at <= today_end,
@@ -55,8 +54,8 @@ async def today_todos(db: SessionDep):
 
 
 @router.post("", response_model=TodoOut)
-async def create_todo(db: SessionDep, data: TodoCreate):
-    todo = Todo(user_id=DEFAULT_USER_ID, **data.model_dump())
+async def create_todo(db: SessionDep, ctx: UserDep, data: TodoCreate):
+    todo = Todo(user_id=ctx.user_id, **data.model_dump())
     db.add(todo)
     await db.commit()
     await db.refresh(todo)
@@ -64,8 +63,8 @@ async def create_todo(db: SessionDep, data: TodoCreate):
 
 
 @router.patch("/{todo_id}", response_model=TodoOut)
-async def update_todo(db: SessionDep, todo_id: str, data: TodoUpdate):
-    todo = (await db.execute(select(Todo).where(Todo.id == todo_id))).scalar_one_or_none()
+async def update_todo(db: SessionDep, ctx: UserDep, todo_id: str, data: TodoUpdate):
+    todo = (await db.execute(select(Todo).where(Todo.id == todo_id, Todo.user_id == ctx.user_id))).scalar_one_or_none()
     if todo is None:
         raise HTTPException(404, "待办不存在")
     payload = data.model_dump(exclude_unset=True)
@@ -79,8 +78,8 @@ async def update_todo(db: SessionDep, todo_id: str, data: TodoUpdate):
 
 
 @router.delete("/{todo_id}", response_model=OkResp)
-async def delete_todo(db: SessionDep, todo_id: str):
-    todo = (await db.execute(select(Todo).where(Todo.id == todo_id))).scalar_one_or_none()
+async def delete_todo(db: SessionDep, ctx: UserDep, todo_id: str):
+    todo = (await db.execute(select(Todo).where(Todo.id == todo_id, Todo.user_id == ctx.user_id))).scalar_one_or_none()
     if todo is None:
         raise HTTPException(404, "待办不存在")
     await db.delete(todo)

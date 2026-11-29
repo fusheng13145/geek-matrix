@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     retain_video_days: int = 7
     retain_middle_days: int = 3
 
+    # ---- 多用户与认证（默认关闭：本机单用户免登录） ----
+    auth_enabled: bool = False
+    jwt_secret: str = "geek-matrix-local-secret-change-me-in-multiuser"
+
     @property
     def database_path(self) -> Path:
         path = _resolve(self.db_path)

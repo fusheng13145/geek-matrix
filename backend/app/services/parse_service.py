@@ -30,9 +30,9 @@ async def enqueue_job(session: AsyncSession, job_type: str, payload: dict, max_a
     return job
 
 
-async def create_local_video_job(session: AsyncSession, file_path: str, title: str, content_hash: str = "") -> ParseJob:
+async def create_local_video_job(session: AsyncSession, file_path: str, title: str, content_hash: str = "", user_id: str = DEFAULT_USER_ID) -> ParseJob:
     parse_job = ParseJob(
-        user_id=DEFAULT_USER_ID,
+        user_id=user_id,
         source_type="local_video",
         title=title,
         file_path=file_path,
@@ -46,15 +46,18 @@ async def create_local_video_job(session: AsyncSession, file_path: str, title: s
     return parse_job
 
 
-async def create_url_job(session: AsyncSession, url: str, source_type: str) -> ParseJob:
+async def create_url_job(
+    session: AsyncSession, url: str, source_type: str, user_id: str = DEFAULT_USER_ID, title: str = ""
+) -> ParseJob:
     """URL 导入（抖音等平台插件），内容下载由 pipeline 阶段 1 完成。
 
     source_type 统一存短名（plugin_id 去掉 "source." 前缀），与 local_video 等保持一致。
     """
     parse_job = ParseJob(
-        user_id=DEFAULT_USER_ID,
+        user_id=user_id,
         source_type=source_type.removeprefix("source."),
         source_url=url,
+        title=title,
         status=ParseStatus.PENDING,
     )
     session.add(parse_job)
@@ -96,8 +99,11 @@ async def get_parse_job(session: AsyncSession, job_id: str) -> ParseJob | None:
     return (await session.execute(select(ParseJob).where(ParseJob.id == job_id))).scalar_one_or_none()
 
 
-async def list_parse_jobs(session: AsyncSession, limit: int = 30) -> list[ParseJob]:
-    stmt = select(ParseJob).order_by(ParseJob.created_at.desc()).limit(limit)
+async def list_parse_jobs(session: AsyncSession, limit: int = 30, user_id: str | None = None) -> list[ParseJob]:
+    stmt = select(ParseJob)
+    if user_id:
+        stmt = stmt.where(ParseJob.user_id == user_id)
+    stmt = stmt.order_by(ParseJob.created_at.desc()).limit(limit)
     return list((await session.execute(stmt)).scalars().all())
 
 
@@ -187,11 +193,11 @@ def _mark_action(parse_job: ParseJob, index: int, key: str, ref_id: str) -> None
     parse_job.result_json = json.dumps(analysis, ensure_ascii=False)
 
 
-async def convert_action_to_todo(session: AsyncSession, parse_job: ParseJob, index: int, due_at=None, priority: str = "medium") -> Todo:
+async def convert_action_to_todo(session: AsyncSession, parse_job: ParseJob, index: int, due_at=None, priority: str = "medium", user_id: str | None = None) -> Todo:
     analysis = _analysis(parse_job)
     item = analysis.get("action_items", [])[index]
     todo = Todo(
-        user_id=DEFAULT_USER_ID,
+        user_id=user_id or parse_job.user_id or DEFAULT_USER_ID,
         title=item.get("text", parse_job.title)[:200] or "来自视频解析的行动点",
         description=f"来自「{parse_job.title}」解析结果",
         priority=TodoPriority(priority) if priority in ("low", "medium", "high") else TodoPriority.MEDIUM,
@@ -207,11 +213,11 @@ async def convert_action_to_todo(session: AsyncSession, parse_job: ParseJob, ind
     return todo
 
 
-async def convert_action_to_event(session: AsyncSession, parse_job: ParseJob, index: int, start_at: str, end_at=None, all_day: bool = False) -> Event:
+async def convert_action_to_event(session: AsyncSession, parse_job: ParseJob, index: int, start_at: str, end_at=None, all_day: bool = False, user_id: str | None = None) -> Event:
     analysis = _analysis(parse_job)
     item = analysis.get("action_items", [])[index]
     event = Event(
-        user_id=DEFAULT_USER_ID,
+        user_id=user_id or parse_job.user_id or DEFAULT_USER_ID,
         title=item.get("text", parse_job.title)[:200] or "来自视频解析的安排",
         description=f"来自「{parse_job.title}」解析结果",
         start_at=_parse_ts(start_at),

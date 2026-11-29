@@ -17,6 +17,8 @@
 | 内容源 | 本地文件（视频/音频/PDF/TXT/MD）、抖音、B站（yt-dlp）、网页剪藏（trafilatura）、RSS |
 | 语义检索/RAG | 本机 bge-m3 向量（Ollama /v1/embeddings）+ numpy 余弦检索，跨笔记 AI 问答带来源标注 |
 | 复习联动 | 艾宾浩斯曲线 1/2/4/7/15 天（答错重置），到期自动生成复习待办 |
+| 多用户 | JWT 认证（`AUTH_ENABLED` 开关，默认本机单用户免登录），数据按 user_id 隔离 |
+| 生态 | 知识图谱（力导向）、日历 .ics 导出/订阅、WebDAV 备份、Bark 推送、浏览器扩展（extension/） |
 | 前端 | Vite + React + TypeScript + Ant Design 5 + TanStack Query |
 | LLM 插件 | 知识点提取 / 闪卡生成 / 笔记翻译（Pydantic 结构化输出 + 长视频分段/长文档切块合并） |
 
@@ -99,7 +101,19 @@ pipeline 单元测试（长视频分段、LLM 输出校验、Markdown 模板，L
 - **阶段二（已完成）**：抖音导入插件（yt-dlp）、OCR + 多模态融合、时间戳跳转回看、导入去重
 - **阶段三（已完成）**：插件调用统计、B站/网页剪藏/RSS 内容源、PDF/纯文本导入、Obsidian 导出、标签自动对齐
 - **阶段四（已完成）**：向量语义检索、跨笔记 RAG 问答、艾宾浩斯复习联动（1/2/4/7/15 天）、闪卡生成、思维导图、翻译、朗读
-- **阶段五**：多用户认证、浏览器扩展、小红书/播客/公众号、WebDAV 同步、知识图谱、日历同步、PostgreSQL/MinIO
+- **阶段五（已完成）**：多用户认证（可选开关）、知识图谱、日历 .ics 导出/订阅、WebDAV 备份、Bark 推送、浏览器扩展、播客 RSS 音频
+
+## 升级与扩展说明
+
+- **PostgreSQL**：代码通过 SQLAlchemy URL 连接数据库，切换时安装 `asyncpg` 并把 `.env` 的
+  `DB_PATH` 换为连接串（如 `postgresql+asyncpg://user:pass@host/db`），再运行
+  `alembic upgrade head` 即可；FTS5 全文检索需相应替换为 PostgreSQL 中文分词方案。
+- **MinIO/S3 对象存储**：当前媒体文件走本地目录（`DATA_DIR`）；接入对象存储需将
+  `app/worker/pipeline` 的文件读写替换为 S3 SDK，接口层已集中，改动面可控。
+- **邮件聚合**：列入待办（IMAP 拉取 → 网页剪藏链路），未在本版实现。
+- **公众号文章**：无需专门插件，`mp.weixin.qq.com` 文章链接直接走网页剪藏即可。
+- **浏览器扩展**：在 Chrome `chrome://extensions` 开发者模式加载 `extension/` 目录，
+  弹窗中填写服务地址与令牌（多用户模式）后即可右键/点击一键导入。
 
 ## 合规说明
 
