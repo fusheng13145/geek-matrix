@@ -1,4 +1,6 @@
-"""笔记服务：CRUD、标签管理、全文检索、草稿发布。"""
+"""笔记服务：CRUD、标签管理（含自动对齐）、全文检索、草稿发布。"""
+
+import re
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,21 +11,41 @@ from app.schemas.note import NoteCreate, NoteUpdate, SearchHit, NoteSummary
 from app.services import fts
 
 
+def _norm_tag(name: str) -> str:
+    """标签规范化：去空白/#/连接符，小写。"""
+    return re.sub(r"[\s#\-_·、]+", "", name).lower()
+
+
 async def ensure_tags(session: AsyncSession, names: list[str]) -> list[Tag]:
-    """按名称获取或创建标签。"""
+    """按名称获取或创建标签；自动对齐现有标签体系。
+
+    对齐规则：规范化后完全一致直接复用；否则做双向包含匹配
+    （如「python 编程」↔ 已有「python」），避免同义标签碎片化。
+    """
+    existing_rows = (
+        await session.execute(select(Tag).where(Tag.user_id == DEFAULT_USER_ID))
+    ).scalars().all()
+    norm_map: dict[str, Tag] = {_norm_tag(t.name): t for t in existing_rows if _norm_tag(t.name)}
+
     tags: list[Tag] = []
     seen: set[str] = set()
-    for name in names:
-        name = name.strip().strip("#")
+    for raw in names:
+        name = raw.strip().strip("#")
         if not name or name in seen:
             continue
         seen.add(name)
-        stmt = select(Tag).where(Tag.user_id == DEFAULT_USER_ID, Tag.name == name)
-        tag = (await session.execute(stmt)).scalar_one_or_none()
+        key = _norm_tag(name)
+        tag = norm_map.get(key)
+        if tag is None and len(key) >= 2:
+            for norm_name, candidate in norm_map.items():
+                if len(norm_name) >= 2 and (norm_name in key or key in norm_name):
+                    tag = candidate
+                    break
         if tag is None:
             tag = Tag(user_id=DEFAULT_USER_ID, name=name)
             session.add(tag)
             await session.flush()
+            norm_map[key] = tag
         tags.append(tag)
     return tags
 

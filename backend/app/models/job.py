@@ -49,8 +49,12 @@ class ParseJob(Base, PkMixin, TimestampMixin, UserMixin):
     )
     # 原始文件（视频/音频）本地路径
     file_path: Mapped[str] = mapped_column(String(500), default="")
+    # 内容哈希（SHA256），导入去重用
+    content_hash: Mapped[str] = mapped_column(String(64), default="", index=True)
     # 元数据（时长/作者等），JSON 字符串
     meta_json: Mapped[str] = mapped_column(Text, default="{}")
+    # OCR 画面文字（带时间戳标记）
+    ocr_text: Mapped[str] = mapped_column(Text, default="")
     # 转写全文本（带时间戳标记）
     full_text: Mapped[str] = mapped_column(Text, default="")
     # AI 解析结构化结果（摘要/知识点/行动点等），JSON 字符串

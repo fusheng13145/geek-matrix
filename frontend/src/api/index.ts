@@ -81,6 +81,10 @@ export const uploadVideo = (file: File) => {
   form.append("file", file);
   return request<import("./types").ParseJob>("/parse/upload", { method: "POST", body: form });
 };
+export const importUrl = (url: string) =>
+  request<import("./types").ParseJob>("/parse/import", json({ url }));
+/** 原始视频地址（支持 Range，供播放器拖动回看） */
+export const jobMediaUrl = (jobId: string) => `${BASE}/parse/jobs/${jobId}/media`;
 export const listJobs = (limit = 30) => request<import("./types").ParseJob[]>(`/parse/jobs?limit=${limit}`);
 export const getJobDetail = (id: string) => request<import("./types").ParseJobDetail>(`/parse/jobs/${id}`);
 export const retryJob = (id: string) =>

@@ -15,12 +15,21 @@ class LLMError(RuntimeError):
     pass
 
 
+def _normalize_local_url(base_url: str) -> str:
+    """本地地址统一为 127.0.0.1。
+
+    httpx 在部分 Windows 环境下把 localhost 解析为 IPv6(::1)，
+    而本机服务（Ollama 等）通常只监听 127.0.0.1，会导致连接失败。
+    """
+    return re.sub(r"(?<=//)localhost(?=:|/|$)", "127.0.0.1", (base_url or "").strip())
+
+
 class LLMClient:
     """读取 ai.llm 插件配置的轻封装，不引入 LangChain。"""
 
     def __init__(self) -> None:
         cfg = registry.get_config("ai.llm")
-        self.base_url: str = cfg.get("base_url") or "http://localhost:11434/v1"
+        self.base_url: str = _normalize_local_url(cfg.get("base_url") or "http://localhost:11434/v1")
         self.model: str = cfg.get("model") or "qwen2.5:7b-instruct"
         self.api_key: str = cfg.get("api_key") or "ollama"
         self.temperature: float = float(cfg.get("temperature", 0.3))

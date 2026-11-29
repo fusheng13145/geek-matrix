@@ -71,6 +71,8 @@ export interface ParseJob {
   finished_at: string | null;
   created_at: string;
   updated_at: string;
+  /** 去重命中：true 表示返回的是已有任务/已有结果 */
+  duplicate?: boolean;
 }
 
 export interface ActionItem {
@@ -92,6 +94,7 @@ export interface KPNode {
 export interface ParseJobDetail extends ParseJob {
   duration_sec: number;
   full_text: string;
+  ocr_text: string;
   summary: string;
   knowledge_points: KPNode[];
   concepts: { term: string; definition?: string }[];

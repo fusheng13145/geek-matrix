@@ -3,6 +3,12 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
+class ImportUrlReq(BaseModel):
+    """链接导入请求：抖音分享口令 / 短链 / 完整链接均可。"""
+
+    url: str = Field(min_length=4, max_length=2000)
+
+
 class ParseJobOut(BaseModel):
     id: str
     source_type: str
@@ -14,6 +20,8 @@ class ParseJobOut(BaseModel):
     finished_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    # 去重命中标记：true 表示返回的是已有任务/已有结果
+    duplicate: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -29,6 +37,7 @@ class ActionItemOut(BaseModel):
 class ParseJobDetailOut(ParseJobOut):
     duration_sec: int = 0
     full_text: str = ""
+    ocr_text: str = ""
     summary: str = ""
     knowledge_points: list[dict] = []
     concepts: list[dict] = []

@@ -80,6 +80,8 @@ SYSTEM_PROMPT = """你是一名严谨的知识整理专家，擅长把视频转�
 规则：
 - knowledge_points 提取 3-8 个一级知识点；确有细分必要时才给 children（0-4 个）。
 - 时间取自转写稿中 [分:秒] 标记，换算为秒；无法定位时用 null。
+- 输入若包含「画面文字」，作为补充上下文使用：屏幕上的标题、公式、表格、字幕可用于
+  修正语音转写中的同音字与术语错误；不要为纯装饰性画面文字单独编造知识点。
 - action_items 0-5 个；suggested 为 "todo"（待办）或 "event"（需安排时间的日程）。
 - tags 3-6 个，简短通用，体现领域与主题。
 - 若转写稿内容过短或无实质知识内容，knowledge_points 可以为空数组，summary 说明情况。"""
@@ -104,6 +106,18 @@ def build_transcript(segments: list[dict]) -> str:
     lines = []
     for seg in segments:
         lines.append(f"[{format_ts(seg.get('start'))} - {format_ts(seg.get('end'))}] {seg.get('text', '')}")
+    return "\n".join(lines)
+
+
+def build_ocr_text(ocr_blocks: list[dict]) -> str:
+    """画面文字块 → 带时间标记的文本（多模态融合输入）。"""
+    lines = []
+    for block in ocr_blocks:
+        texts = [t for t in block.get("texts", []) if t]
+        if not texts:
+            continue
+        ts = int(block.get("start", 0))
+        lines.append(f"[画面文字 {ts // 60:02d}:{ts % 60:02d}] " + " ".join(texts))
     return "\n".join(lines)
 
 
@@ -138,6 +152,7 @@ class KnowledgeExtractPlugin(BaseAIPlugin):
         retry_times = int(cfg.get("retry_times", 1))
 
         segments: list[dict] = input_data.get("segments", [])
+        ocr_blocks: list[dict] = input_data.get("ocr_blocks", []) or []
         meta: dict = input_data.get("meta", {})
         duration = int(input_data.get("duration_sec") or meta.get("duration_sec") or 0)
 
@@ -151,19 +166,34 @@ class KnowledgeExtractPlugin(BaseAIPlugin):
             f"以下是带时间戳的语音转写稿：\n"
         )
 
+        def _compose(chunk: list[dict]) -> str:
+            """转写稿 + 时间窗内的画面文字。"""
+            text = header + build_transcript(chunk)
+            if ocr_blocks:
+                lo = float(chunk[0].get("start", 0)) if chunk else 0.0
+                hi = float(chunk[-1].get("end", 0)) if chunk else float("inf")
+                window = [
+                    b for b in ocr_blocks
+                    if lo - 5 <= float(b.get("start", 0)) <= hi + 5
+                ]
+                ocr_text = build_ocr_text(window)
+                if ocr_text:
+                    text += "\n\n以下是视频画面中出现的文字（补充上下文）：\n" + ocr_text
+            return text
+
         if duration > max_sec:
             chunks = _chunk_segments(segments, max_sec)
             logger.info("长视频分段解析：%d 段（每段 ≤%d 秒）", len(chunks), max_sec)
             partials: list[dict] = []
             for i, chunk in enumerate(chunks):
-                partial = await self._analyze(client, header + build_transcript(chunk), retry_times)
+                partial = await self._analyze(client, _compose(chunk), retry_times)
                 partials.append(partial.model_dump())
             import json
 
             merged = await self._merge(client, json.dumps(partials, ensure_ascii=False), retry_times)
             return merged.model_dump()
 
-        analysis = await self._analyze(client, header + build_transcript(segments), retry_times)
+        analysis = await self._analyze(client, _compose(segments), retry_times)
         return analysis.model_dump()
 
     async def _analyze(self, client: LLMClient, transcript: str, retry_times: int) -> Analysis:

@@ -38,10 +38,22 @@ def _default_plugins() -> list[dict]:
             "config": {"max_upload_mb": get_settings().max_upload_mb},
         },
         {
+            "plugin_id": "source.douyin",
+            "name": "抖音视频导入（yt-dlp）",
+            "plugin_type": "source",
+            "config": {"max_filesize_mb": 500, "cookies_file": ""},
+        },
+        {
             "plugin_id": "ai.llm",
             "name": "大模型服务（OpenAI 兼容接口）",
             "plugin_type": "ai",
             "config": _settings_to_dict(),
+        },
+        {
+            "plugin_id": "ai.ocr",
+            "name": "画面文字识别（RapidOCR）",
+            "plugin_type": "ai",
+            "config": {"enabled": True, "interval_sec": 5, "max_frames": 80, "phash_threshold": 6},
         },
         {
             "plugin_id": "ai.asr",

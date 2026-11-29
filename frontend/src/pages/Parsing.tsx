@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Alert,
   App,
@@ -18,7 +18,7 @@ import {
   Typography,
   Upload,
 } from "antd";
-import { CloudUploadOutlined, RedoOutlined, ThunderboltOutlined, CalendarOutlined } from "@ant-design/icons";
+import { CloudUploadOutlined, LinkOutlined, RedoOutlined, ThunderboltOutlined, CalendarOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import {
@@ -26,6 +26,8 @@ import {
   actionToTodo,
   getJobDetail,
   getNote,
+  importUrl,
+  jobMediaUrl,
   listJobs,
   publishNote,
   retryJob,
@@ -68,6 +70,8 @@ export default function Parsing() {
   const [noteForm] = Form.useForm();
   const [eventForm] = Form.useForm();
   const [eventTarget, setEventTarget] = useState<number | null>(null);
+  const [urlInput, setUrlInput] = useState("");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const { message } = App.useApp();
 
   const { data: jobs = [] } = useQuery({
@@ -101,12 +105,37 @@ export default function Parsing() {
   const uploadMut = useMutation({
     mutationFn: uploadVideo,
     onSuccess: (job) => {
-      message.success("上传成功，已开始解析");
+      message.success(
+        job.duplicate ? "该内容已有解析结果，直接返回原任务" : "上传成功，已开始解析",
+      );
       invalidate();
       setOpenJobId(job.id);
     },
     onError: (e: Error) => message.error(e.message),
   });
+  const importMut = useMutation({
+    mutationFn: importUrl,
+    onSuccess: (job) => {
+      message.success(
+        job.duplicate ? "该链接已有导入记录，已返回原有任务" : "导入成功，后台正在下载与解析",
+      );
+      setUrlInput("");
+      invalidate();
+      setOpenJobId(job.id);
+    },
+    onError: (e: Error) => message.error(e.message),
+  });
+
+  function seekTo(start: number, _end?: number) {
+    const video = videoRef.current;
+    if (video) {
+      video.currentTime = start;
+      void video.play();
+      video.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else {
+      message.info("原始视频已被清理，无法回看");
+    }
+  }
   const retryMut = useMutation({ mutationFn: retryJob, onSuccess: invalidate });
   const deleteMut = useMutation({
     mutationFn: (id: string) => fetch(`/api/parse/jobs/${id}`, { method: "DELETE" }),
@@ -167,6 +196,23 @@ export default function Parsing() {
         <p className="ant-upload-text">点击或拖拽视频/音频文件到此处上传</p>
         <p className="ant-upload-hint">上传后自动完成：音频提取 → 语音转写 → AI 知识点提炼 → 生成结构化笔记</p>
       </Upload.Dragger>
+
+      <Space.Compact block style={{ marginTop: 12 }}>
+        <Input
+          placeholder="粘贴抖音分享口令 / 短链 / 完整链接"
+          prefix={<LinkOutlined style={{ color: "#bbb" }} />}
+          value={urlInput}
+          onChange={(e) => setUrlInput(e.target.value)}
+          onPressEnter={() => urlInput && importMut.mutate(urlInput)}
+        />
+        <Button
+          type="primary"
+          onClick={() => urlInput && importMut.mutate(urlInput)}
+          loading={importMut.isPending}
+        >
+          链接导入
+        </Button>
+      </Space.Compact>
 
       <Card title="解析任务" size="small" style={{ marginTop: 16 }}>
         {jobs.length === 0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无解析任务" />}
@@ -248,8 +294,32 @@ export default function Parsing() {
 
             {detail.status === "COMPLETED" && (
               <>
+                {detail.file_available && (
+                  <video
+                    ref={videoRef}
+                    src={jobMediaUrl(detail.id)}
+                    controls
+                    style={{ width: "100%", borderRadius: 8, marginBottom: 12, maxHeight: 420, background: "#000" }}
+                  />
+                )}
+
                 {detail.summary && (
                   <Alert type="success" message={detail.summary} style={{ marginBottom: 12 }} />
+                )}
+
+                {detail.knowledge_points.length > 0 && detail.file_available && (
+                  <Card title="知识点快速回看" size="small" style={{ marginBottom: 12 }}>
+                    {detail.knowledge_points.map((kp, i) => (
+                      <Tag
+                        key={i}
+                        style={{ cursor: "pointer", marginBottom: 6 }}
+                        onClick={() => kp.start != null && seekTo(kp.start, kp.end ?? undefined)}
+                      >
+                        ▶ {kp.title}
+                        {kp.start != null && ` [${Math.floor(kp.start / 60)}:${String(kp.start % 60).padStart(2, "0")}]`}
+                      </Tag>
+                    ))}
+                  </Card>
                 )}
                 {detail.tags.length > 0 && (
                   <div style={{ marginBottom: 8 }}>
@@ -322,7 +392,7 @@ export default function Parsing() {
                       </Space>
                     }
                   >
-                    <MarkdownView content={noteDetail.content} />
+                    <MarkdownView content={noteDetail.content} onSeek={seekTo} />
                   </Card>
                 )}
                 {noteDetail && editing && (
@@ -350,6 +420,15 @@ export default function Parsing() {
                     {detail.full_text || "（无）"}
                   </Typography.Paragraph>
                 </Card>
+
+                {/* 画面文字（OCR 多模态融合输入） */}
+                {detail.ocr_text && (
+                  <Card title="画面文字（OCR）" size="small" style={{ marginTop: 12 }}>
+                    <Typography.Paragraph style={{ whiteSpace: "pre-wrap", maxHeight: 200, overflow: "auto", fontSize: 13, color: "#555" }}>
+                      {detail.ocr_text}
+                    </Typography.Paragraph>
+                  </Card>
+                )}
               </>
             )}
           </>

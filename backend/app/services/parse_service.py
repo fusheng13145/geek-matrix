@@ -30,12 +30,13 @@ async def enqueue_job(session: AsyncSession, job_type: str, payload: dict, max_a
     return job
 
 
-async def create_local_video_job(session: AsyncSession, file_path: str, title: str) -> ParseJob:
+async def create_local_video_job(session: AsyncSession, file_path: str, title: str, content_hash: str = "") -> ParseJob:
     parse_job = ParseJob(
         user_id=DEFAULT_USER_ID,
         source_type="local_video",
         title=title,
         file_path=file_path,
+        content_hash=content_hash,
         status=ParseStatus.PENDING,
     )
     session.add(parse_job)
@@ -43,6 +44,52 @@ async def create_local_video_job(session: AsyncSession, file_path: str, title: s
     await enqueue_job(session, "parse_video", {"parse_job_id": parse_job.id})
     await session.commit()
     return parse_job
+
+
+async def create_url_job(session: AsyncSession, url: str, source_type: str) -> ParseJob:
+    """URL 导入（抖音等平台插件），内容下载由 pipeline 阶段 1 完成。
+
+    source_type 统一存短名（plugin_id 去掉 "source." 前缀），与 local_video 等保持一致。
+    """
+    parse_job = ParseJob(
+        user_id=DEFAULT_USER_ID,
+        source_type=source_type.removeprefix("source."),
+        source_url=url,
+        status=ParseStatus.PENDING,
+    )
+    session.add(parse_job)
+    await session.flush()
+    await enqueue_job(session, "parse_video", {"parse_job_id": parse_job.id})
+    await session.commit()
+    return parse_job
+
+
+async def find_by_url(session: AsyncSession, url: str) -> ParseJob | None:
+    """链接去重：同链接未失败的任务视为已导入。"""
+    stmt = (
+        select(ParseJob)
+        .where(ParseJob.source_url == url, ParseJob.status != ParseStatus.FAILED)
+        .order_by(ParseJob.created_at.desc())
+        .limit(1)
+    )
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
+async def find_completed_by_hash(session: AsyncSession, content_hash: str) -> ParseJob | None:
+    """哈希去重：相同内容且已完成的任务（可直接复用其结果）。"""
+    if not content_hash:
+        return None
+    stmt = (
+        select(ParseJob)
+        .where(
+            ParseJob.content_hash == content_hash,
+            ParseJob.status == ParseStatus.COMPLETED,
+            ParseJob.result_note_id.isnot(None),
+        )
+        .order_by(ParseJob.created_at.desc())
+        .limit(1)
+    )
+    return (await session.execute(stmt)).scalar_one_or_none()
 
 
 async def get_parse_job(session: AsyncSession, job_id: str) -> ParseJob | None:
@@ -118,6 +165,7 @@ async def get_job_detail(session: AsyncSession, parse_job: ParseJob) -> ParseJob
         updated_at=parse_job.updated_at,
         duration_sec=int((load_json(parse_job.meta_json, {}) or {}).get("duration_sec") or 0),
         full_text=parse_job.full_text,
+        ocr_text=parse_job.ocr_text,
         summary=analysis.get("summary", ""),
         knowledge_points=analysis.get("knowledge_points", []),
         concepts=analysis.get("concepts", []),
