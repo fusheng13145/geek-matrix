@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import select
 
 from app.api.deps import SessionDep, UserDep
+from app.models.base import utcnow
 from app.models.event import Event
 from app.schemas.common import OkResp
 from app.schemas.event import EventCreate, EventOut, EventUpdate
@@ -56,10 +57,11 @@ async def update_event(db: SessionDep, ctx: UserDep, event_id: str, data: EventU
 
 @router.delete("/{event_id}", response_model=OkResp)
 async def delete_event(db: SessionDep, ctx: UserDep, event_id: str):
+    """软删除：进入回收站。"""
     event = (await db.execute(select(Event).where(Event.id == event_id, Event.user_id == ctx.user_id))).scalar_one_or_none()
     if event is None:
         raise HTTPException(404, "日程不存在")
-    await db.delete(event)
+    event.deleted_at = utcnow()
     await db.commit()
     return OkResp()
 

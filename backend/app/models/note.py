@@ -13,10 +13,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, PkMixin, TimestampMixin, UserMixin
+from app.models.base import Base, PkMixin, SoftDeleteMixin, TimestampMixin, UserMixin
 
 
-class Note(Base, PkMixin, TimestampMixin, UserMixin):
+class Note(Base, PkMixin, TimestampMixin, UserMixin, SoftDeleteMixin):
     __tablename__ = "notes"
 
     title: Mapped[str] = mapped_column(String(300), default="")

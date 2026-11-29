@@ -5,10 +5,10 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, PkMixin, TimestampMixin, UserMixin
+from app.models.base import Base, PkMixin, SoftDeleteMixin, TimestampMixin, UserMixin
 
 
-class Event(Base, PkMixin, TimestampMixin, UserMixin):
+class Event(Base, PkMixin, TimestampMixin, UserMixin, SoftDeleteMixin):
     __tablename__ = "events"
 
     title: Mapped[str] = mapped_column(String(200))

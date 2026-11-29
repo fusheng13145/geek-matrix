@@ -12,8 +12,10 @@ from app.api import (
     reviews,
     search,
     settings,
+    stats,
     sync,
     todos,
+    trash,
 )
 
 api_router = APIRouter(prefix="/api")
@@ -27,4 +29,6 @@ api_router.include_router(search.router)
 api_router.include_router(reviews.router)
 api_router.include_router(graph.router)
 api_router.include_router(sync.router)
+api_router.include_router(stats.router)
+api_router.include_router(trash.router)
 api_router.include_router(settings.router)

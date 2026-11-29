@@ -29,6 +29,12 @@ class TimestampMixin:
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
+class SoftDeleteMixin:
+    """回收站软删除：NULL=未删除，删除时间非空表示在回收站中。"""
+
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=None)
+
+
 class UserMixin:
     """多用户预留字段：MVP 阶段固定默认用户。"""
 

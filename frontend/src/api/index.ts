@@ -54,6 +54,31 @@ export const getGraph = (maxNotes = 60) =>
 export const webdavBackup = () => request<{ uploaded: string[]; errors: string[]; notes: number }>("/sync/backup", { method: "POST" });
 export const icsUrl = () => `${BASE}/events/export.ics`;
 
+// ---------- 周报统计 / 回收站 ----------
+export interface WeeklyStats {
+  days: { date: string; notes: number; todos_done: number; jobs: number; events: number }[];
+  totals: { notes: number; todos_done: number; jobs: number; events: number };
+}
+export const weeklyStats = (days = 7) =>
+  request<WeeklyStats>(`/stats/weekly?days=${days}`);
+
+export interface TrashItem {
+  id: string;
+  title: string;
+  deleted_at: string | null;
+  kind: string;
+}
+export interface TrashData {
+  notes: TrashItem[];
+  todos: TrashItem[];
+  events: TrashItem[];
+}
+export const listTrash = () => request<TrashData>("/trash");
+export const restoreTrashItem = (kind: string, id: string) =>
+  request<{ ok: boolean }>(`/trash/${kind}/${id}/restore`, { method: "POST" });
+export const purgeTrashItem = (kind: string, id: string) =>
+  request<{ ok: boolean }>(`/trash/${kind}/${id}`, { method: "DELETE" });
+
 // ---------- 仪表盘 ----------
 export const getDashboard = () => request<import("./types").DashboardData>("/dashboard");
 

@@ -26,7 +26,7 @@ async def dashboard(db: SessionDep, ctx: UserDep):
     todos = (
         await db.execute(
             select(Todo)
-            .where(Todo.user_id == ctx.user_id, Todo.status == "pending",
+            .where(Todo.user_id == ctx.user_id, Todo.deleted_at.is_(None), Todo.status == "pending",
                    Todo.due_at.isnot(None), Todo.due_at <= today_end)
             .order_by(Todo.due_at)
             .limit(20)
@@ -36,7 +36,7 @@ async def dashboard(db: SessionDep, ctx: UserDep):
     events = (
         await db.execute(
             select(Event)
-            .where(Event.user_id == ctx.user_id, Event.start_at >= today_start, Event.start_at <= today_end)
+            .where(Event.user_id == ctx.user_id, Event.deleted_at.is_(None), Event.start_at >= today_start, Event.start_at <= today_end)
             .order_by(Event.start_at)
             .limit(20)
         )

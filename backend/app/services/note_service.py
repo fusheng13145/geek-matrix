@@ -7,6 +7,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import DEFAULT_USER_ID
+from app.models.base import utcnow
 from app.models.note import Note, NoteTag, Tag
 from app.schemas.note import NoteCreate, NoteUpdate, SearchHit, NoteSummary
 from app.services import embedding as embedding_service
@@ -112,13 +113,41 @@ async def update_note(session: AsyncSession, note: Note, data: NoteUpdate) -> No
 
 
 async def delete_note(session: AsyncSession, note: Note) -> None:
+    """软删除：进入回收站，同时移除全文索引与向量。"""
+    from app.models.smart import NoteChunk
+
+    note.deleted_at = utcnow()
     await fts.deindex_note(session, note.id)
+    await session.execute(delete(NoteChunk).where(NoteChunk.note_id == note.id))
+    await session.commit()
+
+
+async def restore_note(session: AsyncSession, note: Note) -> Note:
+    """从回收站恢复：重建全文索引与向量。"""
+    note.deleted_at = None
+    await session.flush()
+    tag_names = [t.name for t in note.tags]
+    await fts.index_note(session, note.id, note.title, tag_names, note.content)
+    await embedding_service.index_note(session, note.id, note.title, note.content)
+    await session.commit()
+    return await _reload_note(session, note.id)
+
+
+async def purge_note(session: AsyncSession, note: Note) -> None:
+    """彻底删除（不可恢复）。"""
+    await fts.deindex_note(session, note.id)
+    from app.models.smart import NoteChunk
+
+    await session.execute(delete(NoteChunk).where(NoteChunk.note_id == note.id))
     await session.delete(note)
     await session.commit()
 
 
-async def get_note(session: AsyncSession, note_id: str) -> Note | None:
-    return (await session.execute(select(Note).where(Note.id == note_id))).scalar_one_or_none()
+async def get_note(session: AsyncSession, note_id: str, include_deleted: bool = False) -> Note | None:
+    stmt = select(Note).where(Note.id == note_id)
+    if not include_deleted:
+        stmt = stmt.where(Note.deleted_at.is_(None))
+    return (await session.execute(stmt)).scalar_one_or_none()
 
 
 async def list_notes(
@@ -132,6 +161,7 @@ async def list_notes(
     stmt = select(Note)
     if user_id:
         stmt = stmt.where(Note.user_id == user_id)
+    stmt = stmt.where(Note.deleted_at.is_(None))
     if status:
         stmt = stmt.where(Note.status == status)
     if tag:

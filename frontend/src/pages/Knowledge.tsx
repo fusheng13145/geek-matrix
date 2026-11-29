@@ -6,12 +6,14 @@ import {
   Empty,
   Form,
   Input,
+  List,
   Modal,
   Popconfirm,
   Segmented,
   Select,
   Space,
   Spin,
+  Tabs,
   Tag,
   Tree,
   Typography,
@@ -22,6 +24,7 @@ import {
   EditOutlined,
   PlusOutlined,
   QuestionCircleOutlined,
+  RestOutlined,
   SoundOutlined,
   TranslationOutlined,
 } from "@ant-design/icons";
@@ -34,6 +37,9 @@ import {
   exportNoteUrl,
   generateFlashcards,
   getGraph,
+  listTrash,
+  purgeTrashItem,
+  restoreTrashItem,
   getMindmap,
   getNote,
   listFlashcards,
@@ -44,6 +50,7 @@ import {
   translateNote,
   updateNote,
   type NoteListParams,
+  type TrashData,
 } from "../api";
 import { ForceGraph, type GraphNode } from "../components/ForceGraph";
 import type {
@@ -94,6 +101,11 @@ export default function Knowledge() {
   const [askQuestion, setAskQuestion] = useState("");
   const [askResult, setAskResult] = useState<AskResult | null>(null);
   const [asking, setAsking] = useState(false);
+
+  // 回收站
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [trashData, setTrashData] = useState<TrashData | null>(null);
+  const [trashLoading, setTrashLoading] = useState(false);
 
   // 知识图谱
   const [graphOpen, setGraphOpen] = useState(false);
@@ -206,6 +218,27 @@ export default function Knowledge() {
     } finally {
       setAsking(false);
     }
+  }
+
+  async function openTrash() {
+    setTrashOpen(true);
+    setTrashLoading(true);
+    try {
+      setTrashData(await listTrash());
+    } finally {
+      setTrashLoading(false);
+    }
+  }
+
+  async function restoreItem(kind: string, id: string) {
+    await restoreTrashItem(kind, id);
+    setTrashData(await listTrash());
+    invalidate();
+  }
+
+  async function purgeItem(kind: string, id: string) {
+    await purgeTrashItem(kind, id);
+    setTrashData(await listTrash());
   }
 
   async function openGraph() {
@@ -388,6 +421,41 @@ export default function Knowledge() {
           )}
         </Card>
       )}
+
+      {/* 回收站抽屉 */}
+      <Drawer
+        title="回收站（软删除内容可恢复）"
+        width={620}
+        open={trashOpen}
+        onClose={() => setTrashOpen(false)}
+        destroyOnClose
+      >
+        {trashLoading ? (
+          <div style={{ textAlign: "center", padding: 40 }}>
+            <Spin />
+          </div>
+        ) : trashData ? (
+          <Tabs
+            items={[
+              {
+                key: "notes",
+                label: `笔记 (${trashData.notes.length})`,
+                children: <TrashList items={trashData.notes} emptyText="没有已删除的笔记" onRestore={restoreItem} onPurge={purgeItem} />,
+              },
+              {
+                key: "todos",
+                label: `待办 (${trashData.todos.length})`,
+                children: <TrashList items={trashData.todos} emptyText="没有已删除的待办" onRestore={restoreItem} onPurge={purgeItem} />,
+              },
+              {
+                key: "events",
+                label: `日程 (${trashData.events.length})`,
+                children: <TrashList items={trashData.events} emptyText="没有已删除的日程" onRestore={restoreItem} onPurge={purgeItem} />,
+              },
+            ]}
+          />
+        ) : null}
+      </Drawer>
 
       {/* AI 问答抽屉 */}
       <Drawer
@@ -654,5 +722,46 @@ export default function Knowledge() {
         </Form>
       </Modal>
     </div>
+  );
+}
+
+function TrashList({
+  items,
+  emptyText,
+  onRestore,
+  onPurge,
+}: {
+  items: { id: string; title: string; deleted_at: string | null; kind: string }[];
+  emptyText: string;
+  onRestore: (kind: string, id: string) => Promise<void>;
+  onPurge: (kind: string, id: string) => Promise<void>;
+}) {
+  if (items.length === 0) {
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} />;
+  }
+  return (
+    <List
+      size="small"
+      dataSource={items}
+      renderItem={(item) => (
+        <List.Item
+          actions={[
+            <a key="restore" onClick={() => onRestore(item.kind ?? "note", item.id)}>
+              恢复
+            </a>,
+            <Popconfirm key="purge" title="彻底删除后不可恢复，确认？" onConfirm={() => onPurge(item.kind ?? "note", item.id)}>
+              <a style={{ color: "#cf1322" }}>彻底删除</a>
+            </Popconfirm>,
+          ]}
+        >
+          <List.Item.Meta
+            title={item.title || "（未命名）"}
+            description={
+              item.deleted_at ? `删除于 ${new Date(item.deleted_at).toLocaleString("zh-CN")}` : ""
+            }
+          />
+        </List.Item>
+      )}
+    />
   );
 }

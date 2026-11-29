@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
 from app.api.deps import SessionDep, UserDep
+from app.models.base import utcnow
 from app.models.todo import Todo
 from app.schemas.common import OkResp
 from app.schemas.todo import TodoCreate, TodoOut, TodoUpdate
@@ -25,7 +26,7 @@ async def list_todos(
     limit: int = 100,
     offset: int = 0,
 ):
-    stmt = select(Todo).where(Todo.user_id == ctx.user_id)
+    stmt = select(Todo).where(Todo.user_id == ctx.user_id, Todo.deleted_at.is_(None))
     if status:
         stmt = stmt.where(Todo.status == status)
     if priority:
@@ -44,6 +45,7 @@ async def today_todos(db: SessionDep, ctx: UserDep):
         select(Todo)
         .where(
             Todo.user_id == ctx.user_id,
+            Todo.deleted_at.is_(None),
             Todo.status == "pending",
             Todo.due_at.isnot(None),
             Todo.due_at <= today_end,
@@ -79,9 +81,10 @@ async def update_todo(db: SessionDep, ctx: UserDep, todo_id: str, data: TodoUpda
 
 @router.delete("/{todo_id}", response_model=OkResp)
 async def delete_todo(db: SessionDep, ctx: UserDep, todo_id: str):
+    """软删除：进入回收站。"""
     todo = (await db.execute(select(Todo).where(Todo.id == todo_id, Todo.user_id == ctx.user_id))).scalar_one_or_none()
     if todo is None:
         raise HTTPException(404, "待办不存在")
-    await db.delete(todo)
+    todo.deleted_at = utcnow()
     await db.commit()
     return OkResp()

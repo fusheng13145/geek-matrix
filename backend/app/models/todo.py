@@ -6,7 +6,7 @@ from enum import StrEnum
 from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, PkMixin, TimestampMixin, UserMixin, utcnow
+from app.models.base import Base, PkMixin, SoftDeleteMixin, TimestampMixin, UserMixin, utcnow
 
 
 class TodoPriority(StrEnum):
@@ -15,7 +15,7 @@ class TodoPriority(StrEnum):
     HIGH = "high"
 
 
-class Todo(Base, PkMixin, TimestampMixin, UserMixin):
+class Todo(Base, PkMixin, TimestampMixin, UserMixin, SoftDeleteMixin):
     __tablename__ = "todos"
 
     title: Mapped[str] = mapped_column(String(200))

@@ -95,17 +95,21 @@ async def semantic_search(session: AsyncSession, query: str, k: int = 8) -> list
     """语义检索：返回 [{note_id, title, chunk, score}]，按相似度降序。"""
     query_vec = np.asarray((await EmbeddingClient().embed([query]))[0], dtype=np.float32)
     rows = (
-        await session.execute(select(NoteChunk).where(NoteChunk.embedding.isnot(None)))
-    ).scalars().all()
+        await session.execute(
+            select(NoteChunk, Note)
+            .join(Note, Note.id == NoteChunk.note_id)
+            .where(NoteChunk.embedding.isnot(None), Note.deleted_at.is_(None))
+        )
+    ).all()
     if not rows:
         return []
 
     ids, mats = [], []
-    for r in rows:
-        if not r.embedding or r.dim != query_vec.shape[0]:
+    for chunk, _note in rows:
+        if not chunk.embedding or chunk.dim != query_vec.shape[0]:
             continue
-        ids.append((r.note_id, r.content))
-        mats.append(_blob_to_vec(r.embedding, r.dim))
+        ids.append((chunk.note_id, chunk.content))
+        mats.append(_blob_to_vec(chunk.embedding, chunk.dim))
     if not mats:
         return []
     matrix = np.stack(mats)

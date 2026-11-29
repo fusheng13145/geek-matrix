@@ -11,7 +11,8 @@ import {
   PlusOutlined,
 } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { answerReview, createNote, createTodo, getDashboard } from "../api";
+import { answerReview, createNote, createTodo, getDashboard, weeklyStats } from "../api";
+import { PomodoroCard } from "../components/PomodoroCard";
 import { parseStatusLabel } from "../utils/labels";
 import type { DashboardData } from "../api/types";
 import type { ParseJob, Todo } from "../api/types";
@@ -264,6 +265,8 @@ export default function Dashboard() {
             )}
           </Card>
 
+          <WeeklyCard />
+
           <Card
             title={`最近解析任务${(d?.recent_jobs.length ?? 0) ? ` · ${d?.recent_jobs.length}` : ""}`}
             size="small"
@@ -375,6 +378,10 @@ export default function Dashboard() {
             )}
           </Card>
 
+          <div style={{ marginTop: 14 }}>
+            <PomodoroCard />
+          </div>
+
           <Card
             title={
               <span>
@@ -424,5 +431,55 @@ export default function Dashboard() {
         </Col>
       </Row>
     </div>
+  );
+}
+
+/** 本周数据：近 7 天笔记/待办/解析迷你柱状图（纯 CSS，无图表库） */
+function WeeklyCard() {
+  const { data } = useQuery({ queryKey: ["weeklyStats"], queryFn: () => weeklyStats(7) });
+  const days = data?.days ?? [];
+  const totals = data?.totals;
+  const maxVal = Math.max(1, ...days.flatMap((d) => [d.notes, d.todos_done, d.jobs]));
+
+  return (
+    <Card
+      title="本周数据"
+      size="small"
+      className="gm-card"
+      extra={
+        totals && (
+          <span style={{ fontSize: 12, color: "#8b93a7" }}>
+            笔记 {totals.notes} · 完成待办 {totals.todos_done} · 解析 {totals.jobs}
+          </span>
+        )
+      }
+    >
+      <div style={{ display: "flex", gap: 8, alignItems: "flex-end", height: 96 }}>
+        {days.map((d) => (
+          <div key={d.date} style={{ flex: 1, textAlign: "center" }}>
+            <div style={{ display: "flex", gap: 2, alignItems: "flex-end", height: 64, justifyContent: "center" }}>
+              {[
+                { v: d.notes, c: "#0e9f74", t: "笔记" },
+                { v: d.todos_done, c: "#4f6ef2", t: "待办" },
+                { v: d.jobs, c: "#d46b08", t: "解析" },
+              ].map((bar, i) => (
+                <div
+                  key={i}
+                  title={`${bar.t}: ${bar.v}`}
+                  style={{
+                    width: 9,
+                    height: Math.max(3, (bar.v / maxVal) * 60),
+                    background: bar.c,
+                    borderRadius: 3,
+                    opacity: bar.v ? 1 : 0.25,
+                  }}
+                />
+              ))}
+            </div>
+            <div style={{ fontSize: 11, color: "#8b93a7", marginTop: 4 }}>{d.date.slice(5)}</div>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
